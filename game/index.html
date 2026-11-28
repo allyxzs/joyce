@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>JOYCE — De Volta à Escola</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b0b12;height:100%;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#000}
+</style>
+</head>
+<body>
+<canvas id="cv" width="640" height="360"></canvas>
+<script>
+/* bloqueio 1: exibe qualquer erro na tela, mesmo que o script principal falhe no parse */
+window.__fatal=function(e){
+ var msg=(e&&e.message?e.message:String(e))+(e&&e.lineno?(' @linha '+e.lineno):'');
+ try{
+  var cv=document.getElementById('cv'),g=cv.getContext('2d');
+  g.fillStyle='#3a0d0d';g.fillRect(0,0,640,360);
+  g.fillStyle='#ffdddd';g.font='bold 11px monospace';
+  g.fillText('Erro no jogo (avise o dev):',20,40);
+  g.font='9px monospace';
+  var words=String(msg).split(' ');var line='',y=60;
+  for(var i=0;i<words.length;i++){var t=line+words[i]+' ';
+   if(g.measureText(t).width>600){g.fillText(line,20,y);line=words[i]+' ';y+=12;}else line=t;}
+  g.fillText(line,20,y);
+ }catch(_){}
+};
+window.addEventListener('error',function(e){window.__fatal(e);});
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   JOYCE — De Volta à Escola (vertical slice v1.0.0)
+   Jogo completo em um único arquivo HTML: motor, sprites, mapas, IA,
+   diálogos, missões, minigames, celular, save e finais.
+   ===================================================================== */
+const CV = document.getElementById('cv'), CTX = CV.getContext('2d');
+CTX.imageSmoothingEnabled = false;
+const VW = 640, VH = 360, TILE = 32;
+
+/* ---------- utilidades ---------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+function sseed(x,y){let n=(x*73856093)^(y*19349663);n=(n^(n>>13))*1274126177;return ((n^(n>>16))>>>0)/4294967295;}
+const R=(a,b)=>a+Math.random()*(b-a);
+const RI=(a,b)=>Math.floor(R(a,b+1));
+function rectHit(px,py,r){return px>=r.x&&px<r.x+r.w&&py>=r.y&&py<r.y+r.h;}
+
+/* ---------- entrada ---------- */
+const keys={}, justK={};
+addEventListener('keydown',e=>{
+  if(!audio.on) audio.init();
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  if(!keys[k])justK[k]=true; keys[k]=true; state.keyAny=true;
+});
+addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
+const AXIS=()=>({x:(keys['ArrowRight']||keys['d']?1:0)-(keys['ArrowLeft']||keys['a']?1:0),
+                 y:(keys['ArrowDown']||keys['s']?1:0)-(keys['ArrowUp']||keys['w']?1:0)});
+const J=k=>!!justK[k]; const clearJust=()=>{for(const k in justK)delete justK[k];state.keyAny=false;};
+
+/* ---------- áudio (sintetizado, sem arquivos externos) ---------- */
+const audio={ctx:null,mGain:null,sGain:null,on:false,music:0.5,sfx:0.7,track:null,nextT:0,step:0,
+ init(){try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+   this.mGain=this.ctx.createGain();this.mGain.gain.value=this.music;this.mGain.connect(this.ctx.destination);
+   this.sGain=this.ctx.createGain();this.sGain.gain.value=this.sfx;this.sGain.connect(this.ctx.destination);
+   this.on=true;}catch(e){}},
+ setVol(){if(!this.on)return;this.mGain.gain.value=this.music;this.sGain.gain.value=this.sfx;},
+ tone(f,d,type,vol,when){if(!this.on)return;const t=when||this.ctx.currentTime;
+   const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+   o.type=type||'square';o.frequency.value=f;
+   g.gain.setValueAtTime(vol||0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+   o.connect(g);g.connect(this.sGain);o.start(t);o.stop(t+d);},
+ play(n){if(n===this.track)return;this.track=n;this.step=0;this.nextT=this.ctx?this.ctx.currentTime:0;},
+ sfxKind(k){const t=this.ctx?this.ctx.currentTime:0;
+   if(k==='blip')this.tone(700,0.06,'square',0.08);
+   if(k==='ok'){this.tone(523,0.08,'square',0.1);this.tone(784,0.12,'square',0.1,t+0.08);}
+   if(k==='bad'){this.tone(220,0.15,'sawtooth',0.1);this.tone(165,0.2,'sawtooth',0.1,t+0.12);}
+   if(k==='bell'){[880,988,880,660].forEach((f,i)=>this.tone(f,0.5,'triangle',0.12,t+i*0.28));}
+   if(k==='msg')this.tone(1200,0.1,'sine',0.12);
+   if(k==='pick'){this.tone(659,0.07,'square',0.1);this.tone(880,0.09,'square',0.1,t+0.06);}
+   if(k==='step')this.tone(160,0.04,'triangle',0.05);
+   if(k==='coin'){this.tone(988,0.06,'square',0.1);this.tone(1319,0.1,'square',0.1,t+0.05);}},
+ update(){if(!this.on||!this.track)return;
+   const TR={title:{bpm:96,notes:[[220,2],[262,2],[330,2],[262,2],[294,2],[349,2],[330,2],[262,2],[220,2],[262,2],[330,2],[440,4],[392,2],[330,2],[262,4]]},
+     day:{bpm:132,notes:[[330,1],[392,1],[523,1],[392,1],[440,1],[523,1],[587,1],[523,1],[349,1],[440,1],[523,1],[440,1],[392,1],[494,1],[587,1],[494,1],[330,1],[392,1],[523,1],[659,2],[587,1],[523,1],[494,1],[440,1],[392,2]]},
+     calm:{bpm:80,notes:[[262,3],[330,3],[392,3],[330,3],[294,3],[349,3],[440,3],[349,3],[262,3],[330,3],[294,3],[220,4]]},
+     mystery:{bpm:70,notes:[[196,4],[233,4],[196,4],[174,4],[196,4],[233,4],[262,4],[233,4]]},
+     rain:{bpm:72,notes:[[330,3],[294,3],[262,3],[294,3],[330,3],[392,3],[330,3],[262,3]]},
+     end:{bpm:90,notes:[[392,2],[440,2],[523,2],[659,3],[587,2],[523,2],[440,2],[523,3],[494,2],[440,2],[392,4]]}};
+   const tr=TR[this.track];if(!tr)return;
+   const spb=60/tr.bpm/2, now=this.ctx.currentTime;
+   if(this.nextT<now)this.nextT=now;
+   while(this.nextT<now+0.3){const [f,d]=tr.notes[this.step%tr.notes.length];
+     const o=this.ctx.createOscillator(),g=this.ctx.createGain();
+     o.type='triangle';o.frequency.value=f;
+     g.gain.setValueAtTime(0.06,this.nextT);g.gain.exponentialRampToValueAtTime(0.001,this.nextT+spb*d*0.9);
+     o.connect(g);g.connect(this.mGain);o.start(this.nextT);o.stop(this.nextT+spb*d*0.95);
+     const b=f/2,o2=this.ctx.createOscillator(),g2=this.ctx.createGain();
+     o2.type='sine';o2.frequency.value=b;
+     g2.gain.setValueAtTime(0.05,this.nextT);g2.gain.exponentialRampToValueAtTime(0.001,this.nextT+spb*d);
+     o2.connect(g2);g2.connect(this.mGain);o2.start(this.nextT);o2.stop(this.nextT+spb*d);
+     this.nextT+=spb*d;this.step++;}}
+};
+
+/* ---------- construtor de sprites a partir de mapas de caracteres ---------- */
+function buildSprite(rows,pal,scale){
+  const h=rows.length;let w=0;rows.forEach(r=>w=Math.max(w,r.length));
+  const c=document.createElement('canvas');
+  c.width=w*(scale||1);c.height=h*(scale||1);const g=c.getContext('2d');
+  for(let y=0;y<h;y++)for(let x=0;x<rows[y].length;x++){const ch=rows[y][x];
+    if(ch==='.'||ch===' '||ch===undefined)continue;const col=pal[ch];
+    if(!col)continue;g.fillStyle=col;g.fillRect(x*(scale||1),y*(scale||1),(scale||1),(scale||1));}
+  return c;
+}
+
+/* ---------- paleta + sprites da JOYCE ---------- */
+const JP={H:'#2e1c13',h:'#4a2d1d',S:'#a26a41',s:'#7d4e2f',E:'#241207',W:'#ffffff',R:'#d98a6a',
+ B:'#f4f1e8',b:'#d8d3c4',K:'#23222d',G:'#2b2b3a',g:'#1e1e2a',O:'#e07b2a',N:'#2f7ea6',
+ n:'#e8e8e8',e:'#cfd6dd',m:'#5f3a28'};
+const JOYCE_F=[
+"......HHHHHHHH......",
+"....HHHHHHHHHHHH....",
+"...HHHHHHHHHHHHHH...",
+"..HHHHHHHHHHHHHHHH..",
+"..HHHHHHHHHHHHHHHH..",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHhhHHHHHHhhHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHSSSSSSSSSSHHHH.",
+".HHHSSSSSSSSSSSSHHH.",
+".HHHSSEWSSSSSEWSSHH.",
+".HHHSSEESSSSSEESSHH.",
+".HHHSSSSSSSSSSSSHHH.",
+".HHHsSSSSKKSSSSsHHH.",
+"..HHsSSSRRRRSSSsHH..",
+"..eHHSSSSSSSSSSHHe..",
+"...HHSSSSSSSSSSHH...",
+"....sSSSSSSSSSSs....",
+"....BBBBBBBBBBBB....",
+"...BBBBKKBBKKBBBB...",
+"..sBBBBBBBBBBBBBBs..",
+"..sBBbBBKKKKBBbBBs..",
+"...BBBBBBBBBBBBBB...",
+"....bBBBBBBBBBBb....",
+"....GGGGGGGGGGGG....",
+"....GGGGG..GGGGG....",
+"....GGGG....GGGG....",
+"....nnnN....Nnnn....",
+"....nnnN....Nnnn...."];
+const JOYCE_LEGS_B=[ // perna alternada (andar)
+"....GGGGGGGGGGGG....",
+"...GGGGG....GGGGG...",
+"...GGGG......GGGG...",
+"...nnnN......Nnnn...",
+"....nnn......nnn...."];
+const JOYCE_B=[ // costas
+"......HHHHHHHH......",
+"....HHHHHHHHHHHH....",
+"...HHHHHHHHHHHHHH...",
+"..HHHHHHHHHHHHHHHH..",
+"..HHHHHHHHHHHHHHHH..",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHhHHHHHHHHhHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+".HHHHHHHHHHHHHHHHHH.",
+"..HHHHHHHHHHHHHHHH..",
+"..HHHHHHHHHHHHHHHH..",
+"..eHHHHHHHHHHHHHHe..",
+"...HHHHHHHHHHHHHH...",
+"....HHHHHHHHHHHH....",
+"....BBBBBBBBBBBB....",
+"...BBBBBBBBBBBBBB...",
+"..sBBBBBBBBBBBBBBs..",
+"..sBBBBKKKKKKBBBBs..",
+"...BBBBBBBBBBBBBB...",
+"....bBBBBBBBBBBb....",
+"....GGGGGGGGGGGG....",
+"....GGGGG..GGGGG....",
+"....GGGG....GGGG....",
+"....nnnN....Nnnn....",
+"....nnnN....Nnnn...."];
+const JOYCE_SR=[ // perfil direito
+"......HHHHHHHH......",
+"....HHHHHHHHHHHH....",
+"...HHHHHHHHHHHHHH...",
+"..HHHHHHHHHHHHHHHH..",
+"..HHHHHHHHHHHHHHHH..",
+".HHHHHHHHHHHHHHHHH..",
+".HHHHHHHHHHhhHHHHH..",
+".HHHHHHHHHHHHHHHHH..",
+".HHHHHHSSSSSSSHHHH..",
+".HHHHHSSSSSSSSHHHH..",
+".HHHHHSSEWSSSSHHHH..",
+".HHHHHSSEESSSSHHHH..",
+".HHHHSSSSSSSSSHHHH..",
+"..HHHsSSSSKKSSHHH...",
+"..HHHsSSSRRSSSHHH...",
+"..eHHHSSSSSSSHHHe...",
+"...HHHSSSSSSSHHH....",
+"....HSSSSSSSSs......",
+"....BBBBBBBBBB......",
+"...BBBBKKBBBBBs.....",
+"...BBBBBBBBBBBs.....",
+"...BBbBBKKKBBBs.....",
+"...BBBBBBBBBBB......",
+"....bBBBBBBBB.......",
+"....GGGGGGGGG.......",
+"....GGGGGGGG........",
+"....GGGGGGG.........",
+"....nnnnNN..........",
+"....nnnnNN.........."];
+const JOYCE_LEGS_SR=[
+"....GGGGGGGGG.......",
+"....GGGGGGGGG.......",
+"....GGGGGGGG........",
+"....nnnnNN..........",
+".....nnnNN.........."];
+
+function joyceVariant(base,legs){const rows=base.slice(0,base.length-5).concat(legs);return rows;}
+function flipRows(rows){return rows.map(r=>r.split('').reverse().join(''));}
+const FRAMES={};
+function buildJoyce(){
+  const P=JP;
+  FRAMES.f0=buildSprite(joyceVariant(JOYCE_F,JOYCE_F.slice(24)),P);
+  FRAMES.f1=buildSprite(joyceVariant(JOYCE_F,JOYCE_LEGS_B),P);
+  FRAMES.b0=buildSprite(joyceVariant(JOYCE_B,JOYCE_F.slice(24)),P);
+  FRAMES.b1=buildSprite(joyceVariant(JOYCE_B,JOYCE_LEGS_B),P);
+  FRAMES.r0=buildSprite(JOYCE_SR,P);
+  FRAMES.r1=buildSprite(joyceVariant(JOYCE_SR,JOYCE_LEGS_SR),P);
+  FRAMES.l0=buildSprite(flipRows(JOYCE_SR),P);
+  FRAMES.l1=buildSprite(flipRows(joyceVariant(JOYCE_SR,JOYCE_LEGS_SR)),P);
+  // sentada (pernas dobradas)
+  const sit=JOYCE_F.slice(0,24).concat([
+    "....GGGGGGGGGGGG....",
+    "....GGGGGGGGGGGG....",
+    ".....nnnNNNNnnn.....",
+    "....................","...................."]);
+  FRAMES.sit=buildSprite(sit,P);
+  // celular na mão
+  const ph=JOYCE_F.slice();ph[21]="..sBBBBBBBBBBBBBBo..";ph[22]="...BBBBBBBKKKKBBs...";
+  FRAMES.phone=buildSprite(ph,P);
+  // acenando
+  const wv=JOYCE_F.slice();wv[20]="..sBBBBBBBBBBBBBss..";wv[19]="...BBBBKKBBKKBBss...";
+  FRAMES.wave=buildSprite(wv,P);
+}
+buildJoyce();
+
+/* ---------- NPCs: templates + variações ---------- */
+const BODY_F=[
+"...hhhhhhhhhh...",
+"..hhhhhhhhhhhh..",
+".hhhhhhhhhhhhhh.",
+".hhhhSSSSSSSShh.",
+".hhhSSSSSSSSSSh.",
+".hhhSSEWSSWEWSh.",
+".hhhSSEESSSEESh.",
+".hhhSSSSSSSSSSh.",
+"..hhSSSSKKSSSSh.",
+"..hSSSSSSSSSSSh.",
+"...sSSSSSSSSSs..",
+"...CCCCCCCCCC...",
+"..sCCCCCCCCCCs..",
+"..sCCcCCCCCCcCs.",
+"...CCCCCCCCCC...",
+"....PPPPPPPP....",
+"....PPP..PPP....",
+"....nnn..nnn....",
+"....nnn..nnn...."];
+const BODY_B=BODY_F.map((r,i)=>i<4?r:(i<10?r.replace(/[SEW]/g,'h'):r));
+const BODY_SR=[
+"...hhhhhhhhh....",
+"..hhhhhhhhhhh...",
+".hhhhhhhhhhhhh..",
+".hhhhSSSSSShh...",
+".hhhhSSEWSShh...",
+".hhhhSSEESShh...",
+".hhhSSSSSSShh...",
+"..hSSSSKSShh....",
+"..hSSSSSSShh....",
+"...sSSSSSSs.....",
+"...CCCCCCCC.....",
+"...CCCCCCCCs....",
+"...CcCCCCCCs....",
+"...CCCCCCCC.....",
+"....PPPPPP......",
+"....PPPPP.......",
+"....nnnN........",
+"....nnnN........"];
+const HAIR_STYLES=[
+ // sobrepõem as 4 primeiras linhas do corpo (letras h/H)
+ ["hhhhhhhhhhhhhh..","hhhhhhhhhhhhhhhh",".hhhhhhhhhhhhhh.","..hhhhhhhhhhhh.."], // curto
+ ["...hhhhhhhhhh...","..hhhhhhhhhhhh..",".hhhhhhhhhhhhhh.",".hhhhhhhhhhhhhh.",".hhhhhhhhhhhhhh.","..hhhhhhhhhhhh..","..hhhhhhhhhhhh..","...hhhhhhhhh...."], // longo
+ ["..HHHHHHHHHHH...",".HHHHHHHHHHHHH..",".HHHHHHHHHHHHHH.",".HHHHHHHHHHHHHH.","..HHHHHHHHHHHH..","...HHHHHHHHHH..."], // boné
+ ["....hhhhhhhh....","..hhhhhhhhhhhh..",".hhhhhhhhhhhhhh.",".hhhhhhhhhhhhhh.","..hhhhhhhhhhhh..","....hhhhhhh.....","....hhh.hhh.....","....hhh.hhh....."], // maria-chiquinha
+ ["...hhhhhhhhh....","..hhhhhhhhhhh...",".hhhhhhhhhhhhh..",".hhhhhhhhhhhhh..","..hhhhhhhhhhh...","..hhh.hhh.hhh...","..hhh.hhh.hhh...","..hhh.hhh.hhh..."], // afro trançado
+ ["....hhhhhh......","...hhhhhhhh.....","..hhhhhhhhhh....","..hhhhhhhhhhh...","..hhhhhhhhhh....","...hhhhhhhh.....","....hhhhhh......"], // coque
+ ["..KKKKKKKKKKK...",".KKKKKKKKKKKKK..",".KKKKKKKKKKKKKK.",".KKKKKKKKKKKKKK.","..KKKKKKKKKKKK..","...KKKKKKKKK....","....hhhhhhh....."], // gorro
+ ["...hhhhhhhhh....","..hhhhhhhhhhh...",".hhhhhhhhhhhhh..",".hhhhhhhhhhhhh..",".hhhhhhhhhhhhh..","..hhhhhhhhhhh...","..hhhhhhhhhhh...","...hhhhhhhhh....","...hhhhhhhhh....","...hhh.hhh.hhh..","...hhh.hhh.hhh..","...hhh.hhh.hhh.."] // cacheado
+];
+function buildNPCFrames(npc){
+  const pal={h:npc.hair,H:npc.hair,S:npc.skin,E:'#241207',W:'#fff',K:'#241207',R:npc.blush||'rgba(0,0,0,0)',
+    C:npc.shirt,c:npc.shirtD||npc.shirt,P:npc.pants,n:npc.shoe||'#d8d8d8',s:npc.skin};
+  const F={};
+  const withHair=(base,style)=>{const rows=base.slice();const hs=HAIR_STYLES[style];
+    const cap=Math.min(hs.length,4); // nunca cobre o rosto
+    for(let i=0;i<cap&&i<base.length;i++)if(hs[i])rows[i]=hs[i].padEnd(base[i].length,'.').slice(0,base[i].length);return rows;};
+  const legsA=["....PPP..PPP....","....nnn..nnn....","....nnn..nnn...."],legsB=["....PPP..PPP....","...PPP....PPP...","....nnn....nn..."];
+  const mk=(rows)=>buildSprite(rows,pal);
+  F.f0=mk(withHair(BODY_F.slice(0,15).concat(["....PPPPPPPP...."],legsA),npc.hairStyle));
+  F.f1=mk(withHair(BODY_F.slice(0,15).concat(["....PPPPPPPP...."],legsB),npc.hairStyle));
+  const bb=BODY_B;F.b0=mk(withHair(bb.slice(0,15).concat(["....PPPPPPPP...."],legsA),npc.hairStyle));
+  F.b1=mk(withHair(bb.slice(0,15).concat(["....PPPPPPPP...."],legsB),npc.hairStyle));
+  F.r0=mk(withHair(BODY_SR.slice(0,14).concat(["....PPPPPP......"],legsA),npc.hairStyle));
+  F.r1=mk(withHair(BODY_SR.slice(0,14).concat(["....PPPPPP......"],legsB),npc.hairStyle));
+  F.l0=buildSprite(flipRows(withHair(BODY_SR.slice(0,14).concat(["....PPPPPP......"],legsA),npc.hairStyle)),pal);
+  F.l1=buildSprite(flipRows(withHair(BODY_SR.slice(0,14).concat(["....PPPPPP......"],legsB),npc.hairStyle)),pal);
+  F.frames=F;return F;
+}
+/* retratos 22x22 com expressões */
+const FACE_N=["..SSSSSSSSSSSSSSSSSS..",".SSSSSSSSSSSSSSSSSSSS.","SSSSSSSSSSSSSSSSSSSSSS",
+ "SSSSSEWSSSSSSSSEWSSSSS","SSSSSEESSSSSSSEESSSSSS","SSSSSSSSSSSSSSSSSSSSSS",
+ "SSSSSSSSSSSSSSSSSSSSSS","SSSSSSSSSKKSSSSSSSSSSS",".SSSSSSSSSSSSSSSSSSSS.",
+ "..SSSSSSSSSSSSSSSSSS..","..SSSSSSSSSSSSSSSSSS.."];
+function buildPortrait(npc,expr){
+  const hair=HAIR_STYLES[npc.hairStyle],rows=[];
+  for(let i=0;i<5;i++){const hr=hair[i]||'.'.repeat(22);rows.push(hr.padEnd(22,'.').replace(/[hHK]/g,'~'));}
+  rows.push('.~'.padEnd(0,' ')&&'~'.repeat(0)+'..'+'~'.repeat(18)+'..');
+  const pal={'~':npc.hair,S:npc.skin,E:'#241207',W:'#fff',K:'#241207',R:npc.blush||'#d98a6a'};
+  let eyes,e1,e2,mouth;
+  if(expr==='happy'){eyes=["SSSSSEESSSSSSSSEESSSSS","SSSSSWWSSSSSSSWWSSSSSS"];mouth="SSSSSSSSSSWWWWSSSSSSSS";}
+  else if(expr==='sad'){eyes=["SSSSSEESSSSSSSSEESSSSS","SSSSSSSKSSSSSSKSSSSSSSS"];mouth="SSSSSSSSKWWWWKSSSSSSSS";}
+  else if(expr==='surprise'){eyes=["SSSSSEWWSSSSSSWWESSSSS","SSSSSEWWSSSSSSWWESSSSS"];mouth="SSSSSSSSSWWWWSSSSSSSSS";}
+  else if(expr==='angry'){eyes=["SSSKKKEESSSSSSEEEKKSSS","SSSSSEESSSSSSSEESSSSSS"];mouth="SSSSSSSKKWWWWKKSSSSSSS";}
+  else if(expr==='shy'){eyes=["SSSSSKKSSSSSSSKKSSSSSS","SSSSSEESSSSSSSEESSSSSS"];mouth="SSSSSSSSSKKKSSSSSSSSSS";}
+  else {eyes=["SSSSSEWSSSSSSSSEWSSSSS","SSSSSEESSSSSSSEESSSSSS"];mouth="SSSSSSSSSKKKKSSSSSSSSS";}
+  rows.push(eyes[0]);rows.push(eyes[1]);
+  rows.push("SSSSSSSSSSSSSSSSSSSSSS");rows.push("SSSSSSSRRSSSSSRRSSSSSS");
+  rows.push(mouth);
+  rows.push(".SSSSSSSSSSSSSSSSSSSS.","..SSSSSSSSSSSSSSSSSS..","...SSSSSSSSSSSSSSSS...");
+  return buildSprite(rows,pal);
+}
+
+/* ---------- ícones de itens 12x12 ---------- */
+const ICONS={
+ lanche:["............","...KkkkK....","..kWWWWWWk..","..kWWWWWWk..","..kWWrrWWk..","..kWWWWWWk..","...KkkkkK...","............","............","............","............","............"],
+ cafe:["...KKKK.....","...K..K.....","...KwwK.....","...KwwK.....","...KwwK.....","...KKKK.....","...K..K.....","...KKKK.....","............","............","............","............"],
+ chave:[".GG.........","G..G........","G..G........",".GG.........","..G.........","..GG........","..G.G.......","..G..G......","..GG.GG.....","............","............","............"],
+ bilhete:["bbbbbbbbbbbb","bWWWWWWWWWWb","bWKWWWKWWWKb","bWWWWWWWWWWb","bWKWWKWWWWWb","bWWWWWWWWWWb","bWKWWWKWWKWb","bWWWWWWWWWWb","bbbbbbbbbbbb","............","............","............"],
+ foto:["bbbbbbbbbbbb","bWWWWWWWWWWb","bWSSWWWWSSWb","bWSSWWWWSSWb","bWWWWGGWWWWb","bWWWGGGGWWWb","bWWWGGGGWWWb","bWWWWGGWWWWb","bbbbbbbbbbbb","............","............","............"],
+ flor:["....FF......","...FFFF.....","...FOOF.....","...FFFF.....","....FF......","..G..G......","...G.G......","....G.......","....G.......","............","............","............"],
+ presente:["....OO......","...OKKO.....","..RRRRRR....","..RKOOKR....","..RRRRRR....","..RRRRRR....","..RRRRRR....","............","............","............","............","............"],
+ livro:["............",".BBBBBBBBBB.",".BWWWWWWWWB.",".BWWGGGGWWB.",".BWWWWWWWWB.",".BWWGGGGWWB.",".BWWWWWWWWB.",".BBBBBBBBBB.","............","............","............","............"],
+ caderno:["............",".BBBBBBBBB..",".BWWWWWWWWB.",".BWGGGGGGWB.",".BWWWWWWWWB.",".BWGGGGGGWB.",".BWWWWWWWWB.",".BBBBBBBBB..","............","............","............","............"]
+};
+
+/* ---------- pintores de tiles ---------- */
+function tilePainter(ch,g,px,py,seedv){
+  const rn=(a,b)=>a+seedv*(b-a);
+  switch(ch){
+   case 'g':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
+     g.fillStyle='#5da244';for(let i=0;i<5;i++)g.fillRect(px+Math.floor(rn(1,7))*4,py+Math.floor(rn(0,7))*4,2,2);break;
+   case 'p':g.fillStyle='#c9b28a';g.fillRect(px,py,32,32);
+     g.fillStyle='#b8a077';g.fillRect(px+Math.floor(rn(0,6))*5,py+Math.floor(rn(0,6))*5,3,2);
+     g.fillStyle='#d4bf97';g.fillRect(px+Math.floor(rn(0,5))*6,py+Math.floor(rn(0,5))*6,2,2);break;
+   case 'T':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
+     g.fillStyle='#5b4632';g.fillRect(px+13,py+20,6,10);
+     g.fillStyle='#3f7d38';g.beginPath();g.arc(px+16,py+14,13,0,7);g.fill();
+     g.fillStyle='#4f9143';g.beginPath();g.arc(px+11,py+10,7,0,7);g.fill();break;
+   case 'f':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
+     g.fillStyle='#5b4632';g.fillRect(px+2,py+8,28,18);
+     g.fillStyle='#4a3626';g.fillRect(px+2,py+8,28,3);
+     for(let i=0;i<4;i++){g.fillStyle=['#e35d6a','#f4c542','#e88ac2','#7ec4e8'][Math.floor(rn(0,4))];
+       g.fillRect(px+5+i*7,py+16+((i%2)*4),4,4);}break;
+   case 'b':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
+     g.fillStyle='#8a6a43';g.fillRect(px+2,py+10,28,6);g.fillRect(px+2,py+16,28,4);
+     g.fillStyle='#6f5433';g.fillRect(px+2,py+10,28,2);break;
+   case 'c':g.fillStyle='#4d9e62';g.fillRect(px,py,32,32);
+     g.fillStyle='#417f4f';for(let i=0;i<4;i++)g.fillRect(px,py+i*8,32,1);
+     for(let i=0;i<4;i++)g.fillRect(px+i*8,py,1,32);break;
+   case 'k':g.fillStyle='#8f939c';g.fillRect(px,py,32,32);
+     g.fillStyle='#83868e';for(let i=0;i<4;i++)g.fillRect(px,py+i*8,32,1);
+     for(let i=0;i<4;i++)g.fillRect(px+i*8,py,1,32);break;
+   case 'K':g.fillStyle='#b8443c';g.fillRect(px+3,py+6,26,20);g.fillStyle='#7a2d28';g.fillRect(px+3,py+22,26,4);
+     g.fillStyle='#3a3a44';g.fillRect(px+5,py+24,6,6);g.fillRect(px+21,py+24,6,6);
+     g.fillStyle='#9fd4e8';g.fillRect(px+6,py+9,8,5);break;
+   case 'W':g.fillStyle='#d9c4a3';g.fillRect(px,py,32,32);
+     g.fillStyle='#c4ad89';g.fillRect(px,py+28,32,4);g.fillRect(px,py,32,2);
+     g.fillStyle='#cdb58f';g.fillRect(px+Math.floor(rn(0,4))*8,py+6,1,20);break;
+   case 'R':g.fillStyle='#8a5a4a';g.fillRect(px,py,32,32);g.fillStyle='#7a4c3d';g.fillRect(px,py+16,32,2);break;
+   case 'w':g.fillStyle='#d9c4a3';g.fillRect(px,py,32,32);g.fillStyle='#6b4b3a';g.fillRect(px+4,py+5,24,22);
+     g.fillStyle='#a8d8e8';g.fillRect(px+6,py+7,9,18);g.fillRect(px+17,py+7,9,18);
+     g.fillStyle='#6b4b3a';g.fillRect(px+15,py+7,2,18);g.fillRect(px+6,py+15,20,2);break;
+   case 'D':g.fillStyle='#6b4b3a';g.fillRect(px,py,32,32);g.fillStyle='#8a6a4a';g.fillRect(px+2,py+2,28,30);
+     g.fillStyle='#5a3c2a';g.fillRect(px+2,py+2,28,2);g.fillStyle='#e8c95a';g.fillRect(px+23,py+16,3,3);break;
+   case 'F':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);g.fillStyle='#6f7480';
+     g.fillRect(px,py+12,32,3);g.fillRect(px+2,py+6,3,22);g.fillRect(px+27,py+6,3,22);break;
+   case 'h':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);g.fillStyle='#3d7a37';
+     g.fillRect(px+2,py+4,28,24);g.fillStyle='#4c8f44';g.fillRect(px+4,py+2,24,6);g.fillRect(px+2,py+8,6,18);break;
+   case 'L':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);g.fillStyle='#4a4a55';g.fillRect(px+14,py+6,4,22);
+     g.fillStyle='#f4e6b0';g.fillRect(px+9,py+2,14,7);break;
+   case 'G':g.fillStyle='#69b04b';g.fillRect(px,py,32,32);g.fillStyle='#54586a';
+     g.fillRect(px+2,py+2,4,28);g.fillRect(px+26,py+2,4,28);g.fillRect(px,py+4,32,3);break;
+   case 'S':g.fillStyle='#c9b28a';g.fillRect(px,py,32,32);g.fillStyle='#8a6a4a';g.fillRect(px+4,py+4,24,18);
+     g.fillStyle='#f4f1e8';g.fillRect(px+6,py+6,20,14);g.fillStyle='#c94f42';g.fillRect(px+8,py+9,16,2);break;
+   case 't':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);
+     g.fillStyle='#b8986a';for(let i=0;i<2;i++)g.fillRect(px+Math.floor(rn(0,6))*5,py+Math.floor(rn(0,6))*5,4,1);
+     g.fillStyle='#d4b789';g.fillRect(px,py,32,1);g.fillRect(px,py,1,32);break;
+   case 'q':g.fillStyle='#e8e4da';g.fillRect(px,py,32,32);g.fillStyle='#d8d4c8';
+     for(let i=0;i<4;i++)g.fillRect(px,py+i*8,32,1);for(let i=0;i<4;i++)g.fillRect(px+i*8,py,1,32);break;
+   case 'd':g.fillStyle='#8a6a4a';g.fillRect(px,py,32,32);g.fillStyle='#a8825c';g.fillRect(px+2,py+2,28,22);
+     g.fillStyle='#6f5433';g.fillRect(px+2,py+2,28,2);g.fillStyle='#c9b28a';g.fillRect(px+2,py+22,28,4);break;
+   case 'B':g.fillStyle='#2e4a3a';g.fillRect(px,py,32,32);g.fillStyle='#8a6a4a';g.fillRect(px-1,py,3,32);g.fillRect(px+30,py,3,32);g.fillRect(px-1,py+29,34,3);
+     g.fillStyle='#f4f1e8';g.fillRect(px+4,py+4,24,4);g.fillRect(px+4,py+12,16,3);g.fillStyle='#e8e4da';g.fillRect(px+4,py+19,20,2);break;
+   case 's':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#6f4f33';
+     g.fillRect(px+2,py,28,30);g.fillStyle='#825e3d';g.fillRect(px+2,py+6,28,2);g.fillRect(px+2,py+14,28,2);g.fillRect(px+2,py+22,28,2);
+     g.fillStyle=['#c94f42','#4f7ac9','#4f9e5a','#e0b23f'][Math.floor(seedv*4)];g.fillRect(px+4,py+1,5,5);break;
+   case 'l':g.fillStyle='#8f939c';g.fillRect(px,py,32,32);g.fillStyle='#7c7f88';g.fillRect(px,py+15,32,2);
+     g.fillRect(px,py,32,2);g.fillRect(px+15,py,2,32);g.fillStyle='#5c5f68';g.fillRect(px+4,py+8,2,4);g.fillRect(px+21,py+8,2,4);break;
+   case 'v':g.fillStyle='#2e3a4a';g.fillRect(px,py,32,32);g.fillStyle='#1e2836';g.fillRect(px+4,py+4,24,16);
+     g.fillStyle='#e35d6a';g.fillRect(px+6,py+6,4,4);g.fillStyle='#7ec4e8';g.fillRect(px+12,py+6,4,4);g.fillStyle='#f4c542';g.fillRect(px+18,py+6,4,4);
+     g.fillStyle='#4a5a6a';g.fillRect(px+4,py+22,24,6);break;
+   case 'A':g.fillStyle='#23222d';g.fillRect(px,py,32,32);g.fillStyle='#0f0f1a';g.fillRect(px+4,py+3,24,20);
+     g.fillStyle='#3de08a';g.fillRect(px+8,py+8,4,4);g.fillStyle='#e83d6a';g.fillRect(px+18,py+14,4,4);
+     g.fillStyle='#e8433d';g.fillRect(px+6,py+25,20,4);g.fillStyle='#f4c542';g.fillRect(px+10,py+26,3,2);break;
+   case 'O':g.fillStyle='#6b4b3a';g.fillRect(px,py,32,32);g.fillStyle='#4a3626';g.fillRect(px+2,py+2,28,30);
+     g.fillStyle='#e0b23f';g.fillRect(px+23,py+16,3,3);g.fillStyle='#241207';g.fillRect(px+8,py+8,3,12);break;
+   case 'M':g.fillStyle='#d9c4a3';g.fillRect(px,py,32,32);g.fillStyle='#6b4b3a';g.fillRect(px+3,py+2,26,26);
+     g.fillStyle='#3f5a8a';g.fillRect(px+5,py+4,22,22);g.fillStyle='#f4f1e8';g.fillRect(px+8,py+8,16,2);g.fillRect(px+8,py+13,12,2);g.fillRect(px+8,py+18,14,2);break;
+   case 'C':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#a8d8e8';g.fillRect(px+5,py+4,22,20);
+     g.fillStyle='#c9a97a';g.fillRect(px+5,py+13,22,2);g.fillRect(px+15,py+4,2,20);
+     g.fillStyle='#f4e6b0';g.fillRect(px+6,py+5,20,3);break;
+   case 'P':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#8a5a3a';g.fillRect(px+12,py+18,8,12);
+     g.fillStyle='#4f9143';g.beginPath();g.arc(px+16,py+12,10,0,7);g.fill();
+     g.fillStyle='#5fa853';g.beginPath();g.arc(px+11,py+9,6,0,7);g.fill();break;
+   case 'U':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#8a6a4a';g.fillRect(px+2,py+8,28,16);
+     g.fillStyle='#6f5433';g.fillRect(px+2,py+8,28,3);g.fillStyle='#f4e6b0';g.fillRect(px+6,py+14,20,2);break;
+   case 'r':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#7a5a3a';g.fillRect(px+4,py+10,24,14);
+     g.fillStyle='#e8e4da';g.fillRect(px+6,py+12,20,10);g.fillStyle='#c94f42';g.fillRect(px+8,py+14,4,4);
+     g.fillStyle='#4f7ac9';g.fillRect(px+14,py+14,4,4);g.fillStyle='#4f9e5a';g.fillRect(px+20,py+14,4,4);break;
+   case 'u':g.fillStyle='#c9a97a';g.fillRect(px,py,32,32);g.fillStyle='#8a5a3a';g.fillRect(px+4,py+8,24,16);
+     g.fillStyle='#a8825c';g.fillRect(px+4,py+8,24,3);g.fillStyle='#f4f1e8';g.fillRect(px+8,py+13,14,8);
+     g.fillStyle='#6f5433';g.fillRect(px+6,py+24,4,6);g.fillRect(px+22,py+24,4,6);break;
+   case 'x':g.fillStyle='#5a4632';g.fillRect(px,py,32,32);
+     g.fillStyle='#4c3a28';for(let i=0;i<4;i++)g.fillRect(px,py+i*8,32,1);
+     g.fillStyle='#66513a';g.fillRect(px+Math.floor(rn(0,4))*8,py+2,2,28);
+     g.fillStyle='#3e3020';g.fillRect(px,py+30,32,2);break;
+   case 'X':g.fillStyle='#4c3a28';g.fillRect(px,py,32,32);g.fillStyle='#5f4a34';g.fillRect(px+2,py+2,28,30);
+     g.fillStyle='#3a2c1e';g.fillRect(px+2,py+2,28,2);g.fillRect(px+2,py+29,28,2);
+     g.fillStyle='#8f939c';g.fillRect(px+4,py+12,24,3);g.fillRect(px+10,py+4,3,20);
+     g.fillStyle='#e8c95a';g.fillRect(px+22,py+16,4,4);break;
+   default:g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
+  }
+}
+const SOLID=new Set(['W','R','T','K','F','h','s','v','A','M','P','B','U','r','b','f','w','L','G','D','u','X','O','k']);
+const SOLID_IN=new Set(['W','s','l','v','A','M','P','B','d','U','r','O']);
+/* =====================================================================
+   MUNDO — área externa + escola (3 andares), gerados proceduralmente
+   ===================================================================== */
+const MAPS={};
+function makeMap(id,w,h,fill){
+  const g=[];for(let y=0;y<h;y++){const row=new Array(w).fill(fill);g.push(row);}
+  const m={id,w,h,g,doors:[],npcs:[],signs:[],name:id};MAPS[id]=m;return m;
+}
+function rect(m,x,y,w,h,ch){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)if(m.g[j]&&i>=0&&i<m.w&&j>=0&&j<m.h)m.g[j][i]=ch;}
+function border(m,ch){for(let i=0;i<m.w;i++){m.g[0][i]=ch;m.g[m.h-1][i]=ch;}for(let j=0;j<m.h;j++){m.g[j][0]=ch;m.g[j][m.w-1]=ch;}}
+
+function buildExterior(){
+  const m=makeMap('externa',40,30,'g');m.name='Pátio da Escola';
+  border(m,'h');
+  rect(m,0,0,m.w,2,'h');            // cerca ao fundo
+  rect(m,0,2,m.w,2,'t');            // calçada
+  // portão central na cerca superior
+  for(let i=18;i<22;i++){m.g[0][i]='t';m.g[1][i]='t';}
+  // prédio da escola (fachada fechada; entrada por baixo)
+  rect(m,10,8,20,12,'W');
+  // janelas nas paredes norte e sul (decoração)
+  for(let i=12;i<28;i+=3){m.g[8][i]='w';}
+  for(let i=12;i<28;i+=3){m.g[8][i+1]='W';}
+  for(let i=12;i<28;i+=3){m.g[19][i]='w';}
+  for(let i=12;i<28;i+=3){m.g[19][i+1]='W';}
+  // portas de entrada (dupla, centro-sul do prédio)
+  m.g[19][18]='D';m.g[19][19]='D';m.g[19][20]='D';m.g[19][21]='D';
+  // quadra
+  rect(m,4,22,12,6,'c');
+  // arquibancadas
+  rect(m,4,21,12,1,'b');
+  // jardim com flores
+  for(let i=30;i<38;i+=2)for(let j=3;j<12;j+=2)if(m.g[j][i]==='g')m.g[j][i]='f';
+  // árvores
+  [[2,8],[2,14],[37,15],[36,26],[2,20]].forEach(p=>m.g[p[1]][p[0]]='T');
+  // estacionamento
+  rect(m,28,20,9,5,'k');
+  m.g[21][30]='K';m.g[21][33]='K';m.g[21][36]='K';
+  // bancos da área de convivência
+  m.g[15][3]='b';m.g[15][6]='b';m.g[17][3]='b';m.g[17][6]='b';
+  // mural de avisos perto do portão
+  m.g[4][24]='M';m.g[4][25]='M';
+  m.signs.push({x:19*32,y:3*32,txt:'Escola Estadual Joyce Prado — bem-vindo!'});
+  m.doors.push({x:18*32,y:19*32,w:4*32,h:32,to:'andar1',tx:19*32,ty:26*32,label:'Entrar na escola'});
+  return m;
+}
+
+function buildAndar1(){
+  const m=makeMap('andar1',44,30,'k');m.name='Primeiro Andar';
+  // paredes externas
+  rect(m,0,0,m.w,1,'W');rect(m,0,m.h-1,m.w,1,'W');rect(m,0,0,1,m.h,'W');rect(m,m.w-1,0,1,m.h,'W');
+  // corredor horizontal central
+  rect(m,1,13,42,5,'l');
+  // recepção (entrada sul no meio)
+  rect(m,17,24,10,5,'l');
+  m.g[29][21]='D';m.g[29][22]='D'; // porta de saída
+  m.doors.push({x:21*32,y:29*32,w:2*32,h:32,to:'externa',tx:19*32,ty:21*32,label:'Sair'});
+  // balcão da recepção (com passagem central)
+  rect(m,17,24,3,1,'U');rect(m,24,24,3,1,'U');
+  // salas de aula 1A e 1B (norte)
+  rect(m,3,2,10,8,'W');rect(m,4,3,8,6,'q');
+  m.g[10][7]='d';m.g[10][8]='d';
+  m.doors.push({x:7*32,y:10*32,w:2*32,h:32,to:'sala1a',tx:7*32,ty:8*32,label:'Sala 1A'});
+  rect(m,14,2,10,8,'W');rect(m,15,3,8,6,'q');
+  m.g[10][18]='d';m.g[10][19]='d';
+  m.doors.push({x:18*32,y:10*32,w:2*32,h:32,to:'sala1b',tx:7*32,ty:8*32,label:'Sala 1B'});
+  // secretaria e diretoria (norte direita) — interior aberto com vão de entrada
+  rect(m,31,2,12,8,'W');rect(m,32,3,10,6,'d');
+  m.g[9][35]='d';m.g[10][35]='d';
+  rect(m,33,4,8,2,'U');
+  m.g[12][37]='P';m.g[12][38]='P'; // planta da recepção/diretoria
+  // cantina (sul esquerda)
+  rect(m,3,21,11,8,'W');rect(m,4,22,9,6,'t');
+  m.g[21][8]='D';
+  m.doors.push({x:8*32,y:21*32,w:32,h:32,to:'cantina',tx:6*32,ty:10*32,label:'Cantina'});
+  // refeitório (sul direita)
+  rect(m,30,21,12,8,'W');rect(m,31,22,10,6,'t');
+  m.g[21][35]='D';
+  m.doors.push({x:35*32,y:21*32,w:32,h:32,to:'refeitorio',tx:7*32,ty:9*32,label:'Refeitório'});
+  // escada para o 2º andar
+  m.g[13][40]='S';m.g[14][40]='S';
+  m.doors.push({x:40*32,y:13*32,w:32,h:2*32,to:'andar2',tx:4*32,ty:14*32,label:'Escada → 2º andar'});
+  // armários, plantas, mural
+  for(let i=3;i<15;i+=2)m.g[13][i]='s';
+  for(let i=30;i<40;i+=2)m.g[13][i]='s';
+  m.g[13][17]='M';m.g[13][27]='P';m.g[18][42]='P';m.g[12][2]='P';m.g[19][41]='L';
+  m.signs.push({x:19*32,y:23*32,txt:'Recepção — se perdeu, pergunte à Dona Ceça.'});
+  m.signs.push({x:8*32,y:12*32,txt:'Sala 1A | Sala 1B →'});
+  return m;
+}
+function buildAndar2(){
+  const m=makeMap('andar2',44,30,'k');m.name='Segundo Andar';
+  rect(m,0,0,m.w,1,'W');rect(m,0,m.h-1,m.w,1,'W');rect(m,0,0,1,m.h,'W');rect(m,m.w-1,0,1,m.h,'W');
+  rect(m,1,13,42,5,'l');
+  // biblioteca
+  rect(m,3,2,12,8,'W');rect(m,4,3,10,6,'d');
+  for(let i=5;i<13;i+=2)m.g[4][i]='O';for(let i=5;i<13;i+=2)m.g[8][i]='O';
+  rect(m,5,5,8,1,'U');rect(m,5,7,8,1,'U');
+  m.g[10][8]='d';
+  m.doors.push({x:8*32,y:10*32,w:32,h:32,to:'biblioteca',tx:7*32,ty:11*32,label:'Biblioteca'});
+  // lab informática
+  rect(m,17,2,9,8,'W');rect(m,18,3,7,6,'l');
+  for(let i=19;i<25;i+=2){m.g[4][i]='v';m.g[7][i]='v';}
+  m.g[10][21]='d';
+  m.doors.push({x:21*32,y:10*32,w:32,h:32,to:'labinfo',tx:6*32,ty:8*32,label:'Lab. Informática'});
+  // lab ciências
+  rect(m,28,2,14,8,'W');rect(m,29,3,12,6,'q');
+  m.g[10][34]='d';
+  m.doors.push({x:34*32,y:10*32,w:32,h:32,to:'labciencias',tx:6*32,ty:8*32,label:'Lab. Ciências'});
+  // sala de artes
+  rect(m,3,21,10,8,'W');rect(m,4,22,8,6,'q');
+  m.g[21][7]='d';
+  m.doors.push({x:7*32,y:21*32,w:32,h:32,to:'salaartes',tx:6*32,ty:9*32,label:'Sala de Artes'});
+  // sala de música
+  rect(m,15,21,9,8,'W');rect(m,16,22,7,6,'t');
+  m.g[21][19]='d';
+  m.doors.push({x:19*32,y:21*32,w:32,h:32,to:'salamusica',tx:5*32,ty:9*32,label:'Sala de Música'});
+  // sala dos professores
+  rect(m,31,21,11,8,'W');rect(m,32,22,9,6,'t');
+  m.g[21][36]='d';
+  m.doors.push({x:36*32,y:21*32,w:32,h:32,to:'professores',tx:6*32,ty:9*32,label:'Sala dos Professores'});
+  // sala antiga desativada (coluna lacrada entre os laboratórios) — secreta
+  rect(m,26,2,2,8,'W');
+  for(let j=4;j<=8;j++){m.g[j][26]='x';m.g[j][27]='x';} // interior em madeira velha
+  m.g[3][26]='W';m.g[3][27]='W';
+  m.g[4][27]='O';            // estante empoeirada com segredos
+  m.g[9][26]='x';            // entrada sul (se destrancada, dá para passar)
+  m.doorAntiga={x:26,y:9};   // guardamos a posição para destrancar depois
+  // escada de volta
+  m.g[13][3]='S';m.g[14][3]='S';
+  m.doors.push({x:3*32,y:13*32,w:32,h:2*32,to:'andar1',tx:40*32,ty:16*32,label:'Escada → 1º andar'});
+  for(let i=8;i<20;i+=2)m.g[12][i]='s';
+  // fliperama antigo no fim do corredor leste
+  m.g[12][41]='A';
+  m.g[13][25]='P';m.g[13][33]='M';m.g[18][42]='P';m.g[12][2]='P';
+  m.signs.push({x:20*32,y:12*32,txt:'2º andar — Biblioteca, Labs, Artes e Música'});
+  return m;
+}
+function buildSala1a(){
+  const m=makeMap('sala1a',15,11,'W');m.name='Sala 1A';
+  rect(m,1,1,13,9,'q');rect(m,1,1,13,1,'W');
+  // lousa
+  rect(m,5,1,5,2,'M');
+  // carteiras 3x3
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++)m.g[4+r*2][3+c*3]='u';
+  m.doors.push({x:7*32,y:10*32,w:2*32,h:32,to:'andar1',tx:7*32,ty:12*32,label:'Voltar ao corredor'});
+  m.signs.push({x:7*32,y:2*32,txt:'Sala 1A — Prof. Otávio (Matemática)'});
+  return m;
+}
+function buildSala1b(){
+  const m=makeMap('sala1b',15,11,'W');m.name='Sala 1B — sua turma';
+  rect(m,1,1,13,9,'q');rect(m,1,1,13,1,'W');
+  rect(m,5,1,5,2,'M');
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++)m.g[4+r*2][3+c*3]='u';
+  m.doors.push({x:7*32,y:10*32,w:2*32,h:32,to:'andar1',tx:20*32,ty:12*32,label:'Voltar ao corredor'});
+  m.signs.push({x:7*32,y:2*32,txt:'Sala 1B — Prof. Lívia (Português)'});
+  return m;
+}
+function buildCantina(){
+  const m=makeMap('cantina',13,12,'W');m.name='Cantina';
+  rect(m,1,1,11,10,'t');
+  rect(m,1,1,11,2,'s');
+  m.g[3][3]='U';m.g[3][6]='U';m.g[3][9]='U';
+  m.doors.push({x:6*32,y:11*32,w:32,h:32,to:'andar1',tx:8*32,ty:22*32,label:'Voltar'});
+  m.signs.push({x:6*32,y:3*32,txt:'Cantina da Dona Bia — lanches e cafesinhos'});
+  return m;
+}
+function buildRefeitorio(){
+  const m=makeMap('refeitorio',15,11,'W');m.name='Refeitório';
+  rect(m,1,1,13,9,'t');
+  for(let r=0;r<2;r++)for(let c=0;c<3;c++)m.g[3+r*3][3+c*4]='r';
+  m.doors.push({x:7*32,y:10*32,w:32,h:32,to:'andar1',tx:35*32,ty:23*32,label:'Voltar'});
+  return m;
+}
+function buildBiblioteca(){
+  const m=makeMap('biblioteca',15,13,'W');m.name='Biblioteca';
+  rect(m,1,1,13,11,'d');
+  for(let i=2;i<13;i+=2){m.g[3][i]='O';m.g[6][i]='O';m.g[9][i]='O';}
+  rect(m,3,5,9,1,'U');rect(m,3,8,9,1,'U');
+  m.doors.push({x:7*32,y:12*32,w:32,h:32,to:'andar2',tx:8*32,ty:11*32,label:'Voltar'});
+  m.signs.push({x:7*32,y:4*32,txt:'Biblioteca — silêncio, por favor'});
+  return m;
+}
+function buildLabInfo(){
+  const m=makeMap('labinfo',13,10,'W');m.name='Lab. de Informática';
+  rect(m,1,1,11,8,'l');
+  for(let i=2;i<12;i+=2){m.g[3][i]='v';m.g[6][i]='v';}
+  m.doors.push({x:6*32,y:9*32,w:32,h:32,to:'andar2',tx:21*32,ty:11*32,label:'Voltar'});
+  return m;
+}
+function buildLabCien(){
+  const m=makeMap('labciencias',15,10,'W');m.name='Lab. de Ciências';
+  rect(m,1,1,13,8,'q');
+  for(let i=2;i<14;i+=3){m.g[4][i]='C';m.g[7][i]='C';}
+  m.doors.push({x:6*32,y:9*32,w:32,h:32,to:'andar2',tx:34*32,ty:11*32,label:'Voltar'});
+  return m;
+}
+function buildSalaArtes(){
+  const m=makeMap('salaartes',13,11,'W');m.name='Sala de Artes';
+  rect(m,1,1,11,9,'q');
+  m.g[2][3]='P';m.g[2][9]='P';m.g[5][5]='U';m.g[8][3]='S';m.g[8][9]='S';
+  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:7*32,ty:22*32,label:'Voltar'});
+  return m;
+}
+function buildSalaMusica(){
+  const m=makeMap('salamusica',11,11,'W');m.name='Sala de Música';
+  rect(m,1,1,9,9,'t');
+  m.g[3][3]='O';m.g[3][7]='O';m.g[6][5]='U';
+  m.doors.push({x:5*32,y:10*32,w:32,h:32,to:'andar2',tx:19*32,ty:22*32,label:'Voltar'});
+  return m;
+}
+function buildProfessores(){
+  const m=makeMap('professores',13,11,'W');m.name='Sala dos Professores';
+  rect(m,1,1,11,9,'t');
+  m.g[2][3]='U';m.g[2][9]='U';m.g[5][6]='r';m.g[8][3]='s';m.g[8][9]='s';
+  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:36*32,ty:22*32,label:'Voltar'});
+  return m;
+}
+function buildAllMaps(){
+  buildExterior();buildAndar1();buildAndar2();buildSala1a();buildSala1b();
+  buildCantina();buildRefeitorio();buildBiblioteca();buildLabInfo();buildLabCien();
+  buildSalaArtes();buildSalaMusica();buildProfessores();
+}
+
+function solidAt(m,tx,ty){
+  if(tx<0||ty<0||tx>=m.w||ty>=m.h)return true;
+  const ch=m.g[ty][tx];
+  return SOLID.has(ch);
+}
+/* =====================================================================
+   ESTADO GLOBAL / SAVE
+   ===================================================================== */
+const SAVE_KEY='joyce_bts_save_v1';
+const store={
+ get(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+ set(k,v){try{localStorage.setItem(k,v);}catch(e){}},
+};
+const state={
+ scene:'title', map:null, time:7*60, day:1, weekday:1, weather:'sol',
+ energy:100, happy:70, money:15, know:10, soc:10, creat:10, rep:20, trust:{},
+ flags:{}, seenIntro:false, keyAny:false,
+ quests:{}, inventory:[{'id':'caderno',n:1},{'id':'lanche',n:1}],
+ msgs:[], unlockedEnds:[], collect:0,
+};
+const REL={};
+function addRel(id,d){REL[id]=clamp((REL[id]||0)+d,0,100);}
+function getRel(id){return REL[id]||0;}
+function saveGame(){
+ try{
+  const qs={};for(const k in QUESTS)qs[k]={done:QUESTS[k].done,state:QUESTS[k].state};
+  store.set(SAVE_KEY,JSON.stringify({
+   time:state.time,day:state.day,weekday:state.weekday,weather:state.weather,
+   energy:state.energy,happy:state.happy,money:state.money,know:state.know,
+   soc:state.soc,creat:state.creat,rep:state.rep,trust:state.trust,flags:state.flags,
+   quests:qs,inventory:state.inventory,rel:REL,msgs:state.msgs,
+   unlockedEnds:state.unlockedEnds,collect:state.collect,seenIntro:state.seenIntro,map:state.map?state.map.id:'externa',
+   lastPos:{x:joyce.x,y:joyce.y}}));}catch(e){}
+}
+function loadGame(){
+ try{const d=JSON.parse(store.get(SAVE_KEY));if(!d)return false;
+  Object.assign(state,{time:d.time,day:d.day,weekday:d.weekday,weather:d.weather,
+   energy:d.energy,happy:d.happy,money:d.money,know:d.know,soc:d.soc,creat:d.creat,
+   rep:d.rep});state.trust=d.trust||{};state.flags=d.flags||{};
+  if(d.quests)for(const k in d.quests){if(QUESTS[k]){QUESTS[k].done=d.quests[k].done;QUESTS[k].state=d.quests[k].state;}}
+  state.inventory=d.inventory||[];state.msgs=d.msgs||[];state.unlockedEnds=d.unlockedEnds||[];
+  state.collect=d.collect||0;state.seenIntro=d.seenIntro||false;
+  for(const k in (d.rel||{}))REL[k]=d.rel[k];
+  return true;}catch(e){return false;}
+}
+
+/* =====================================================================
+   DADOS — NPCs, diálogos, missões
+   ===================================================================== */
+function NPC(id,name,role,group,hair,skin,shirt,shirtD,pants,hairstyle,extra){
+ return Object.assign({id,name,role,group,hair,skin,shirt,shirtD,pants,hairStyle:hairstyle,
+  frames:null,portrait:{},rel:0,met:false},extra||{});
+}
+const NPCS=[
+ NPC('mina','Mina','aluna','estudiosos','#7a3c2a','#c98e5c','#7ac0c4','#5da0a4','#3a4a6b',7,
+   {desc:'A primeira amiga. Sabe todos os cantos da escola.'}),
+ NPC('bia','Bia','aluna','populares','#e8c85a','#e8b58a','#e35d6a','#c04a56','#e8e8e8',3,
+   {desc:'Líder das populares. Aparenta ser dureza, esconde insegurança.'}),
+ NPC('caio','Caio','aluno','gamers','#3a3a44','#e8b58a','#5b4a9e','#483b80','#2e2e38',0,
+   {desc:'Gamemaster do clube. Fala em speedrun até na prova.'}),
+ NPC('duda','Duda','aluna','artistas','#b85ac9','#f0c8a0','#4fc9a8','#3aa88c','#6b4a7a',5,
+   {desc:'Artista do mural. Desenha o que vê — e o que sente.'}),
+ NPC('luna','Luna','aluna','misteriosos','#23222d','#e8d0b8','#23222d','#1a1a24','#3a3a44',6,
+   {desc:'Sempre perto da sala antiga. Nunca conta o que sabe.'}),
+ NPC('tonho','Tonho','aluno','atletas','#241207','#8a5a3a','#e8843d','#c96a28','#4a5a2a',7,
+   {desc:'Estrela da quadra. Bom de bola, ruim em prova.'}),
+ NPC('paulo','Paulo','aluno','engracados','#6b4a2a','#e8b58a','#4f9e5a','#3f8048','#6b6b2a',0,
+   {desc:'Piadista oficial da turma. Rir é sua defesa.'}),
+ NPC('sisu','Sisu','aluna','timidos','#c98e5c','#f0d8c0','#e8e8e8','#c8c8c8','#5a6a8a',5,
+   {desc:'Fala baixinho, mas escreve versos enormes.'}),
+ NPC('rafa','Rafa','aluno','gamers','#2a6a4a','#c98e5c','#2a6a8a','#1f5268','#3a3a44',7,
+   {desc:'Parceiro de fliperama. Decorou os padrões do PolyRumble.'}),
+ NPC('leo','Léo','aluno','populares','#e0b23f','#e8b58a','#e8e8e8','#c8c8c8','#4a6a4a',2,
+   {desc:'Popular e simpático. Coleciona convites de festa.'}),
+ NPC('vivi','Vivi','aluna','estudiosos','#4a2d1d','#a26a41','#7a5ac9','#6448a8','#3a3a44',1,
+   {desc:'Bibliotecária voluntária. Leu tudo — inclusive o que não devia.'}),
+ NPC('isa','Isa','aluna','artistas','#e8a04a','#f0c8a0','#e35d8a','#c04a6e','#2e2e38',3,
+   {desc:'Fanática por música. Ouve banda que nem existe mais.'}),
+ NPC('miguel','Miguel','aluno','atletas','#241207','#a26a41','#c9c9c9','#a8a8a8','#2e4a3a',2,
+   {desc:'Capitão do time. Sonha em ser campeão escolar.'}),
+ NPC('nina','Nina','aluna','estudiosos','#3a3a44','#e8d0b8','#e8843d','#c96a28','#4a4a6a',5,
+   {desc:'Competitiva com as notas, generosa com as amigas.'}),
+ NPC('pedro','Pedro','aluno','timidos','#5f3a28','#c98e5c','#6b8ac9','#5570a8','#4a4a55',1,
+   {desc:'Tem medo de falar em público. Faz entradas épicas no jogo.'}),
+ NPC('sofia','Sofia','aluna','populares','#c9605a','#e8b58a','#e8c85a','#c8a83f','#e8e8e8',4,
+   {desc:'Agita a escola. Cabelo rosa, opinião própria.'}),
+ NPC('théo','Théo','aluno','misteriosos','#23222d','#c98e5c','#3a4a6b','#2e3a52','#23222d',2,
+   {desc:'Sempre com fones no ouvido. Onde fica? Ninguém sabe.'}),
+ NPC('otavio','Prof. Otávio','professor','docentes','#8a8a8a','#e8b58a','#4a6a8a','#3a5670','#3a3a44',2,
+   {desc:'Matemática com paixão por grafite no quadro.'}),
+ NPC('livia','Prof. Lívia','professora','docentes','#6b4a2a','#f0c8a0','#8a4a6a','#703a58','#3a3a44',4,
+   {desc:'Português. Frases de efeito e livros emprestados.'}),
+ NPC('cris','Prof. Cris','professora','docentes','#241207','#8a5a3a','#4f9e5a','#3f8048','#3a3a44',7,
+   {desc:'Ciências.Transforma feira de ciências em espétaculo.'}),
+ NPC('ceca','Dona Ceça','funci','staff','#c9c9c9','#e8b58a','#7ac0c4','#5da0a4','#3a3a44',7,
+   {desc:'Recepção. Sabe todos os nomes e todos os segredos.'}),
+ NPC('biaC','Dona Bia','funci','staff','#8a6a4a','#e8b58a','#e35d6a','#c04a56','#e8e8e8',4,
+   {desc:'Cantina. Conforto em forma de pão de queijo.'}),
+];
+NPCS.forEach(n=>{n.frames=buildNPCFrames(n);
+ ['neutral','happy','sad','surprise','angry','shy'].forEach(e=>n.portrait[e]=buildPortrait(n,e));});
+
+const SCHEDULES={
+ mina:{7:'externa',8:'sala1b',10:'externa',10.5:'sala1b',12:'refeitorio',13:'biblioteca',14:'externa'},
+ bia:{7:'externa',8:'sala1b',10:'externa',10.5:'sala1b',12:'externa',13:'externa',14:'externa'},
+ caio:{7:'labinfo',8:'sala1a',10:'labinfo',10.5:'sala1a',12:'cantina',13:'labinfo',14:'externa'},
+ duda:{7:'salaartes',8:'sala1b',10:'externa',10.5:'sala1b',12:'refeitorio',13:'salaartes',14:'externa'},
+ luna:{7:'externa',8:'sala1b',10:'andar2',10.5:'sala1b',12:'biblioteca',13:'andar2',14:'andar2'},
+ tonho:{7:'externa',8:'sala1a',10:'externa',10.5:'sala1a',12:'refeitorio',13:'externa',14:'externa'},
+ paulo:{7:'externa',8:'sala1b',10:'externa',10.5:'sala1b',12:'cantina',13:'externa',14:'externa'},
+ sisu:{7:'biblioteca',8:'sala1b',10:'biblioteca',10.5:'sala1b',12:'biblioteca',13:'biblioteca',14:'biblioteca'},
+ rafa:{7:'labinfo',8:'sala1a',10:'labinfo',10.5:'sala1a',12:'refeitorio',13:'labinfo',14:'externa'},
+ leo:{7:'externa',8:'sala1a',10:'externa',10.5:'sala1a',12:'externa',13:'externa',14:'externa'},
+ vivi:{7:'biblioteca',8:'sala1b',10:'biblioteca',10.5:'sala1b',12:'refeitorio',13:'biblioteca',14:'biblioteca'},
+ isa:{7:'salamusica',8:'sala1b',10:'externa',10.5:'sala1b',12:'refeitorio',13:'salamusica',14:'externa'},
+ miguel:{7:'externa',8:'sala1a',10:'externa',10.5:'sala1a',12:'refeitorio',13:'externa',14:'externa'},
+ nina:{7:'sala1a',8:'sala1a',10:'biblioteca',10.5:'sala1a',12:'refeitorio',13:'biblioteca',14:'biblioteca'},
+ pedro:{7:'externa',8:'sala1b',10:'externa',10.5:'sala1b',12:'cantina',13:'labinfo',14:'externa'},
+ sofia:{7:'externa',8:'sala1b',10:'externa',10.5:'sala1b',12:'externa',13:'salaartes',14:'externa'},
+ theo:{7:'andar2',8:'sala1b',10:'andar2',10.5:'sala1b',12:'biblioteca',13:'andar2',14:'andar2'},
+ otavio:{7:'professores',8:'sala1a',10:'professores',10.5:'sala1a',12:'professores',13:'professores',14:'professores'},
+ livia:{7:'professores',8:'sala1b',10:'professores',10.5:'sala1b',12:'professores',13:'professores',14:'professores'},
+ cris:{7:'professores',8:'labciencias',10:'professores',10.5:'labciencias',12:'professores',13:'professores',14:'professores'},
+ ceca:{7:'andar1',8:'andar1',10:'andar1',10.5:'andar1',12:'andar1',13:'andar1',14:'andar1'},
+ biaC:{7:'cantina',8:'cantina',10:'cantina',10.5:'cantina',12:'refeitorio',13:'cantina',14:'cantina'},
+};
+
+/* diálogos por NPC, variando por período e relacionamento */
+const DLG={
+ mina:[
+  {t:[0,10],r:0,l:["Oi, Joyce! Já achou a sala 1B? Se quiser, te mostro a escola no recreio."],
+   c:[["Por que não? Vamos!","+5|flag:prometeu_passeio"],["Prefiro explorar sozinha.","+1"]]},
+  {t:[10,12],r:0,l:["Recreio é meu momento de cartas... junte-se a mim no banco do jardim?"],
+   c:[["Claro! Adoro cartas.","+6"],["Tenho que resolver uma coisa antes.","+2"]]},
+  {t:[12,99],r:0,l:["Você já ouviu falar na sala antiga? Dizem que tem bilhetes de anos 90 lá dentro..."],
+   c:[["Sério? Vamos investigar!","+5|flag:quero_sala_antiga"],["Histórias de fantasma não me assustam.","+2"]]}],
+ bia:[
+  {t:[0,12],r:0,l:["Ah. A nova. Espero que você não seja esnobada como a última... brincadeira. Talvez."],
+   c:[["Gostei do seu estilo. Sério.","+4"],["Melhor você tombar um degrau do que cair no meu conceito.","-3"]]},
+  {t:[12,99],r:0,l:["Se você contar pra alguém que eu ainda durmo com pelúcia... eu te sujarei na frente de todos."],
+   c:[["Seu segredo está seguro. Eu durmo com dois.","+8|flag:segredo_bia"],["Não me interessa.","-2"]]}],
+ caio:[
+  {t:[0,99],r:0,l:["JOYCE! Você precisa ver o PolyRumble no fliperama. É praticamente treino cognitivo."],
+   c:[["Me ensina os comandos?","+5|flag:convite_fliperama"],["Prefiro jogos de tabuleiro.","+2"]]}],
+ duda:[
+  {t:[0,99],r:0,l:["O mural da entrada tá sempre pedindo por arte nova. Topa pintar comigo depois da aula?"],
+   c:[["Topo! Adoro pintar.","+5|Creatividade+3|flag:pintura_mural"],["Prefiro desenhar no meu caderno.","+2"]]}],
+ luna:[
+  {t:[0,12],r:0,l:["..."],c:[["(Esperar em silêncio.)","+2"],["(Falar primeiro.)","+0"]]},
+  {t:[12,99],r:30,l:["A porta da sala antiga abre com a chave do depósito. Mas ninguém te contou isso."],
+   c:[["Como você sabe?","+6|flag:dica_sala_antiga"],["Isso é estranho. Vou embora.","-4"]]}],
+ tonho:[
+  {t:[0,99],r:0,l:["Bora marcar um rachinha na quadra? Time do Tonho tá precisando de gente."],
+   c:[["Bora! Adoro futebol.","+5|Energia-10|flag:convidada_racha"],["Hoje não, tô estudando.","+1"]]}],
+ paulo:[
+  {t:[0,99],r:0,l:["Por que o livro de matemática ficou triste? Porque tinha muitos problemas. HAHA!"],
+   c:[["(Rir.)","+4"],["(Dizer que é ruim.)","-2"]]}],
+ sisu:[
+  {t:[0,99],r:0,l:["...oi... eu... escrevi um poema sobre a chuva... quer ler?"],
+   c:[["Adoraria ler!","+7"],["Talvez depois...","+1"]]}],
+ rafa:[
+  {t:[0,99],r:0,l:["O recorde do PolyRumble é 84.500 pontos. Eu tenho 84.480. Isso me consome."],
+   c:[["Você consegue bater!","+5"],["É só um jogo...","+0|rel-3"]]}],
+ leo:[
+  {t:[0,99],r:0,l:["Festa na sexta na casa do Léo! Você tá convidada. Todo mundo tá convidado."],
+   c:[["Presença confirmada!","+5|flag:convite_festa"],["Não curto festas.","+1"]]}],
+ vivi:[
+  {t:[0,99],r:0,l:["Tem um livro na biblioteca que nunca saiu da estante. 'Cartas de 1994'. Quer dar uma olhada?"],
+   c:[["Sim! Como é a história?","+6|flag:livro_1994"],["Não gosto de coisas antigas.","+0"]]}],
+ isa:[
+  {t:[0,99],r:0,l:["Estou montando uma banda. Faltam baixista e coragem. Você tem alguma das duas?"],
+   c:[["Sei cantar no chuveiro, conta?","+5|flag:convite_banda"],["Sou mais de aplaudir.","+2"]]}],
+ miguel:[
+  {t:[0,99],r:0,l:["Intercolegial chegando! Precisamos de torcida organizada. Alguém com bandeira?"],
+   c:[["Eu faço a bandeira!","+5|Creatividade+2"],["Torço de longe.","+1"]]}],
+ nina:[
+  {t:[0,99],r:0,l:["A média da turma em matemática foi 6,2. Inaceitável. Vamos estudar juntas?"],
+   c:[["Bora estudar!","+5|Conhecimento+2"],["Matemática não é pra mim.","+1"]]}],
+ pedro:[
+  {t:[0,99],r:0,l:["Ah... oi... eu... esqueci o que ia dizer... mas era importante, eu juro."],
+   c:[["Sem pressa, me conta depois.","+6"],["Você tá sempre esquecendo algo, né?","-3"]]}],
+ sofia:[
+  {t:[0,99],r:0,l:["Pintei uma mecha rosa hoje. A diretoria vai surtar. Quer ser testemunha?"],
+   c:[["Fica incrível em você!","+6"],["Vai ser expulsa...","+2"]]}],
+ theo:[
+  {t:[0,99],r:20,l:["Você ouviu? Às 16h tem passos na sala antiga. Toda terça. Toda."],
+   c:[["Isso é assustador... e interessante.","+6|flag:dica_sala_antiga"],["Deve ser o vento.","+1"]]}],
+ otavio:[
+  {t:[8,10],r:0,l:["Sentem-se. Hoje: equações. Joyce, também recomeçando? A matemática é gentil com quem insiste."],
+   c:[["Vou me esforçar, professor.","+3|Conhecimento+3"],["Matemática e eu não nos falamos.","+1"]]},
+  {t:[10,99],r:0,l:["Dúvidas fora da aula? Sala dos professores no recreio. Levo chocolate.",],
+   c:[["Obrigada, professor!","+3"],["Tá bom.","+1"]]}],
+ livia:[
+  {t:[8,10],r:0,l:["Bom dia, turma! Interpretação de texto hoje. Joyce, leia o parágrafo em voz alta?"],
+   c:[["(Ler com confiança.)","+4|Conhecimento+2"],["(Pedir para passar a vez.)","+0"]]},
+  {t:[10,99],r:0,l:["Leu algo bom lately? 'Cartas de 1994' está na biblioteca. Alguém me devolva, por favor."],
+   c:[["Vou procurar!","+4|flag:livro_1994"],["Não gosto de ler.","+0"]]}],
+ cris:[
+  {t:[0,99],r:0,l:["Feira de ciências se aproximando! Precisamos de voluntários para o vulão de bicarbonato."],
+   c:[["Eu me ofereço!","+5|Conhecimento+2|flag:vulcao"],["Prefiro assistir.","+1"]]}],
+ ceca:[
+  {t:[0,99],r:0,l:["Joyce! Bem-vinda de volta. A diretora quer ver você antes da primeira aula. Coisas de burocracia."],
+   c:[["Claro, obrigada!","+3|flag:falar_diretora"],["Depois eu vou...","+0"]]}],
+ biaC:[
+  {t:[0,99],r:0,l:["Bom dia, moça! Pão de queijo quentinho, R$ 3. Café com leite, R$ 2."],
+   c:[["Pão de queijo, por favor!","compra:lanche,3|+3"],["Só olhando, obrigada.","+0"]]}],
+};
+/* =====================================================================
+   MISSÕES
+   ===================================================================== */
+const QUESTS={
+ primeiro_dia:{name:'O primeiro dia de aula',steps:['Chegar à escola','Falar com a recepção','Entrar na sala 1B'],
+  done:false,state:0},
+ nova_amiga:{name:'Conhecendo novos amigos',steps:['Fazer amizade com 3 colegas (rel 10+)'],
+  done:false,state:0,check:()=>{let c=0;NPCS.forEach(n=>{if(n.role!=='professor'&&n.role!=='funci'&&getRel(n.id)>=10)c++;});return c>=3;}},
+ bilhete:{name:'Um bilhete misterioso',steps:['Ler o bilhete no mural','Descobrir a sala antiga','Deixar uma resposta'],
+  done:false,state:0},
+ biblioteca:{name:'O segredo da biblioteca',steps:['Conversar com Vivi','Pegar "Cartas de 1994"'],
+  done:false,state:0},
+ fliperama:{name:'O fliperama esquecido',steps:['Achar o fliperama no depósito','Fazer 30.000 pontos'],
+  done:false,state:0},
+ sala_antiga:{name:'O mistério da sala desativada',steps:['Obter a chave','Entrar na sala antiga','Descobrir a verdade'],
+  done:false,state:0},
+};
+function questProgress(id,step){const q=QUESTS[id];if(!q||q.done)return;q.state=Math.max(q.state,step);
+ if(q.state>=q.steps.length){q.done=true;audio.sfxKind('ok');pushMsg('Missão completa: '+q.name);state.money+=5;state.happy=clamp(state.happy+8,0,100);}}
+function updateQuestChecks(){
+ if(!QUESTS.nova_amiga.done&&QUESTS.nova_amiga.check&&QUESTS.nova_amiga.check())questProgress('nova_amiga',1);
+}
+
+/* =====================================================================
+   CLASSES / MINIGAMES
+   ===================================================================== */
+const CLASS_SCHED={ // por dia da semana: [disciplina, sala, professor]
+ 1:[['Matemática','sala1a','otavio'],['Português','sala1b','livia'],['Ciências','labciencias','cris']],
+ 2:[['História','sala1a','otavio'],['Artes','salaartes','duda'],['Ed. Física','externa','tonho']],
+ 3:[['Informática','labinfo','caio'],['Geografia','sala1b','livia'],['Música','salamusica','isa']],
+ 4:[['Química','labciencias','cris'],['Matemática','sala1a','otavio'],['Português','sala1b','livia']],
+ 5:[['Biológia','labciencias','cris'],['Física','labinfo','caio'],['Interclasse','externa','miguel']],
+};
+const MINIGAMES=['math','words','memory','code','paint','quiz','sports','science'];
+const QUIZ=[
+ {q:'Quanto é 7 × 8?',a:['54','56','58'],c:1,subj:'Matemática'},
+ {q:'Quem escreveu "Dom Casmurro"?',a:['Machado de Assis','Clarice Lispector','Jorge Amado'],c:0,subj:'Português'},
+ {q:'Qual planeta é conhecido como Planeta Vermelho?',a:['Vênus','Marte','Júpiter'],c:1,subj:'Ciências'},
+ {q:'Em que ano foi a Proclamação da República?',a:['1822','1889','1500'],c:1,subj:'História'},
+ {q:'Qual é a capital da Austrália?',a:['Sydney','Camberra','Melbourne'],c:1,subj:'Geografia'},
+ {q:'O que a mitocôndria produz?',a:['Energia (ATP)','Proteínas','Oxigênio'],c:0,subj:'Ciências'},
+ {q:'Fórmula da água?',a:['CO₂','H₂O','NaCl'],c:1,subj:'Química'},
+ {q:'Qual dessas NÃO é uma linguagem de programação?',a:['Python','HTML','Java'],c:1,subj:'Informática'},
+ {q:'Quem pintou "Abaporu"?',a:['Tarsila do Amaral','Portinari','Di Cavalcanti'],c:0,subj:'Artes'},
+ {q:'Quantos jogadores tem um time de vôlei em quadra?',a:['5','6','7'],c:1,subj:'Ed. Física'},
+];
+const WORDS_GAME=['ESCOLA','AMIZADE','AULA','LIVRO','RECREIO','CADERNO'];
+
+/* =====================================================================
+   CELULAR
+   ===================================================================== */
+const PHONE_APPS=['msgs','contatos','calendario','mapa','notas','tarefas','galeria','diario','social'];
+const APP_NAMES={msgs:'Mensagens',contatos:'Contatos',calendario:'Calendário',mapa:'Mapa',
+ notas:'Notas',tarefas:'Tarefas',galeria:'Galeria',diario:'Diário',social:'Escolagram'};
+function pushMsg(from,text){state.msgs.push({from,text,day:state.day,time:state.time,read:false});audio.sfxKind('msg');}
+
+/* =====================================================================
+   ITENS
+   ===================================================================== */
+const ITEMS={
+ caderno:{name:'Caderno de estudos',cat:'escolar',desc:'Páginas pautadas e cheias de sonhos.',icon:'caderno'},
+ lanche:{name:'Lanche',cat:'comida',desc:'Pão de queijo da Dona Bia. +20 energia.',icon:'lanche'},
+ cafe:{name:'Café',cat:'comida',desc:'Cafezinho quentinho. +10 energia.',icon:'cafe'},
+ chave:{name:'Chave enferrujada',cat:'especial',desc:'Cheira a poeira e histórias.',icon:'chave'},
+ bilhete:{name:'Bilhete antigo',cat:'especial',desc:'"Quem ler isto, responda. — 1994"',icon:'bilhete'},
+ foto:{name:'Fotografia antiga',cat:'colecionável',desc:'Turma de 1994 sorrindo no pátio.',icon:'foto'},
+ flor:{name:'Flor do jardim',cat:'presente',desc:'Colhida com carinho. Presenteie alguém.',icon:'flor'},
+ presente:{name:'Presente',cat:'presente',desc:'Embrulho cor-de-rosa. Alegria garantida.',icon:'presente'},
+ livro:{name:'"Cartas de 1994"',cat:'especial',desc:'Romance epistolar esquecido na estante.',icon:'livro'},
+};
+function addItem(id,n){if(!ITEMS[id])return;const inv=state.inventory.find(i=>i.id===id);
+ if(inv)inv.n+=n||1;else state.inventory.push({id,n:n||1});audio.sfxKind('pick');}
+function hasItem(id){return state.inventory.some(i=>i.id===id&&i.n>0);}
+function removeItem(id,n){const inv=state.inventory.find(i=>i.id===id);if(!inv)return;
+ inv.n-=(n||1);if(inv.n<=0)state.inventory.splice(state.inventory.indexOf(inv),1);}
+/* =====================================================================
+   ENTIDADES — Joyce, NPCs
+   ===================================================================== */
+const joyce={x:19*32+16,y:6*32+16,dir:'f',moving:false,running:false,anim:0,
+ sx:0,sy:0,frame:0,animT:0};
+let camX=0,camY=0;
+const npcInstances=[];
+function spawnNPCs(){
+ npcInstances.length=0;
+ NPCS.forEach(n=>{
+  const inst={def:n,x:20*32,y:15*32,tx:20*32,ty:15*32,dir:'f',moving:false,anim:0,animT:0,
+   frame:0,map:'externa',wander:0,waitT:R(0,3),dialogCool:0,
+   mapiw:function(){return MAPS[this.map]?MAPS[this.map].w:40;},
+   mapih:function(){return MAPS[this.map]?MAPS[this.map].h:30;}};
+  npcInstances.push(inst);});
+}
+function npcSlot(mapId,who){
+ // posições "adequadas" por mapa para não nascer dentro de parede
+ const slots={externa:[[6,15],[8,17],[33,14],[35,16],[24,20],[28,21],[14,20],[4,18],[36,12],[31,17],[20,22],[26,20]],
+  andar1:[[4,15],[8,15],[12,15],[16,15],[24,15],[28,15],[32,15],[36,15],[40,15],[20,26],[6,26],[33,26]],
+  andar2:[[8,15],[12,15],[16,15],[24,15],[28,15],[34,15],[38,15],[20,26],[6,26],[33,26],[41,15]],
+  sala1a:[[4,4],[7,4],[10,4],[4,6],[10,6],[7,8]],
+  sala1b:[[4,4],[7,4],[10,4],[4,6],[10,6],[7,8],[4,8]],
+  cantina:[[4,4],[6,4],[8,4],[10,4]],
+  refeitorio:[[4,5],[8,5],[10,6],[6,6]],
+  biblioteca:[[2,5],[4,5],[10,5],[12,5],[2,10],[12,10]],
+  labinfo:[[3,5],[9,5],[3,8],[9,8]],
+  labciencias:[[3,3],[6,3],[9,3],[12,3],[6,6]],
+  salaartes:[[3,5],[9,5],[3,7],[9,7]],
+  salamusica:[[3,4],[7,4],[3,8]],
+  professores:[[3,5],[8,5],[5,7]]};
+ const arr=slots[mapId]||[[20,15]];
+ let idx=0;NPCS.forEach((n,i)=>{if(n.id===who.id)idx=i;});
+ return arr[idx%arr.length];
+}
+function npcTargetFor(inst){
+ const sc=SCHEDULES[inst.def.id]||{};
+ const hh=state.time/60;
+ let target='externa';
+ for(const k in sc){if(hh>=parseFloat(k))target=sc[k];}
+ if(state.scene==='aula'&&state.classMap===target)target=state.classMap;
+ return target;
+}
+function updateNPCs(dt){
+ npcInstances.forEach(inst=>{
+  const targetMap=npcTargetFor(inst);
+  if(inst.map!==targetMap){ // teleporta entre mapas fora da tela
+   inst.map=targetMap;
+   const s=npcSlot(targetMap,inst.def);
+   inst.x=s[0]*32+16;inst.y=s[1]*32+16;inst.tx=inst.x;inst.ty=inst.y;
+  }
+  // pequenos passeios dentro do mapa
+  inst.waitT-=dt;
+  if(inst.waitT<=0&&!inst.moving){
+   inst.waitT=R(2,6);
+   const inClass=['sala1a','sala1b','labinfo','labciencias','biblioteca'].includes(inst.map)&&state.scene==='aula';
+   if(!inClass&&Math.random()<0.5){
+    let tries=8,ox=inst.x/32|0,oy=inst.y/32|0;
+    while(tries-->0){
+     const d=[[0,1],[0,-1],[1,0],[-1,0]][RI(0,3)];
+     const nx=clamp(ox+d[0],1,inst.mapiw()-2),ny=clamp(oy+d[1],1,inst.mapih()-2);
+     if(!solidAt(MAPS[inst.map],nx,ny)){inst.tx=nx*32+16;inst.ty=ny*32+16;break;}
+    }
+   }
+  }
+  // move em direção ao alvo
+  const spd=42;
+  if(inst.moving||Math.abs(inst.tx-inst.x)>2||Math.abs(inst.ty-inst.y)>2){
+   inst.moving=true;
+   const dx=inst.tx-inst.x,dy=inst.ty-inst.y,dist=Math.hypot(dx,dy);
+   if(dist<2){inst.moving=false;inst.x=inst.tx;inst.y=inst.ty;}
+   else{inst.x+=dx/dist*spd*dt;inst.y+=dy/dist*spd*dt;
+    inst.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'b');
+    inst.animT+=dt;inst.frame=Math.floor(inst.animT*6)%2;}
+  } else inst.frame=0;
+ });
+}
+// helpers do mapa agora vivem em cada instância (ver spawnNPCs)
+
+/* ---------- movimento da Joyce com colisão por eixo ---------- */
+const SPD=90,SPD_RUN=150;
+function tryMove(dx,dy){
+ const m=state.map;
+ const half=9;
+ const corners=[[ -half,-6],[half,-6],[-half,8],[half,8]];
+ const test=(nx,ny)=>corners.every(c=>!solidAt(m,Math.floor((nx+c[0])/32),Math.floor((ny+c[1])/32)));
+ if(dx){const nx=joyce.x+dx;if(test(nx,joyce.y))joyce.x=nx;}
+ if(dy){const ny=joyce.y+dy;if(test(joyce.x,ny))joyce.y=ny;}
+}
+function updateJoyce(dt){
+ const ax=AXIS();
+ joyce.running=!!(keys['Shift']);
+ const spd=joyce.running?SPD_RUN:SPD;
+ joyce.moving=(ax.x||ax.y)&&state.scene==='walk';
+ if(joyce.moving){
+  const l=Math.hypot(ax.x,ax.y)||1;
+  tryMove(ax.x/l*spd*dt,0);
+  tryMove(0,ax.y/l*spd*dt);
+  joyce.dir=Math.abs(ax.x)>=Math.abs(ax.y)?(ax.x>0?'r':ax.x<0?'l':joyce.dir):(ax.y>0?'d':'b');
+  joyce.animT+=dt*(joyce.running?1.5:1);
+  joyce.frame=Math.floor(joyce.animT*7)%2;
+  if(Math.floor(joyce.animT*7)%8===0)audio.sfxKind('step');
+ }else joyce.frame=0;
+}
+
+/* ---------- câmera ---------- */
+function updateCamera(dt){
+ const tx=clamp(joyce.x-VW/2,0,state.map.w*32-VW);
+ const ty=clamp(joyce.y-VH/2,0,state.map.h*32-VH);
+ camX=lerp(camX,tx,1-Math.pow(0.001,dt));
+ camY=lerp(camY,ty,1-Math.pow(0.001,dt));
+}
+
+/* ---------- interações ---------- */
+function interactTarget(){
+ const m=state.map,dx={r:1,l:-1},dy={d:1,b:-1};
+ const fx=joyce.x+(dx[joyce.dir]||0)*26, fy=joyce.y+(dy[joyce.dir]||0)*26;
+ // NPC?
+ let best=null,bd=40;
+ npcInstances.forEach(n=>{if(n.map!==state.map.id)return;
+  const d=Math.hypot(n.x-fx,n.y-fy);if(d<bd){bd=d;best=n;}});
+ if(best)return{type:'npc',n:best};
+ // porta?
+ for(const d of m.doors){
+  if(fx>=d.x&&fx<d.x+d.w&&fy>=d.y&&fy<d.y+d.h)return{type:'door',d};}
+ // sinal/placa?
+ for(const s of m.signs){if(Math.hypot(s.x+16-fx,s.y+16-fy)<40)return{type:'sign',s};}
+ // tiles especiais
+ const tx=Math.floor(fx/32),ty=Math.floor(fy/32);
+ const ch=(m.g[ty]&&m.g[ty][tx])||'g';
+ return{type:'tile',ch,tx,ty};
+}
+function doInteract(){
+ const t=interactTarget();
+ if(!t)return;
+ if(t.type==='npc')startDialogue(t.n);
+ else if(t.type==='door')useDoor(t.d);
+ else if(t.type==='sign')showSign(t.s);
+ else if(t.type==='tile')interactTile(t.ch,t.tx,t.ty);
+}
+function useDoor(d){
+ if(d.label){audio.sfxKind('ok');}
+ switchMap(d.to,d.tx,d.ty);
+ if(d.to==='sala1b')questProgress('primeiro_dia',3);
+}
+function switchMap(id,tx,ty){
+ state.map=MAPS[id];
+ joyce.x=tx+16;joyce.y=ty+16;
+ camX=clamp(joyce.x-VW/2,0,Math.max(0,state.map.w*32-VW));
+ camY=clamp(joyce.y-VH/2,0,Math.max(0,state.map.h*32-VH));
+ state.transition=0.4;
+ audio.play(mapMusic(id));
+}
+function mapMusic(id){
+ if(['biblioteca'].includes(id))return 'calm';
+ if(['labinfo'].includes(id))return 'mystery';
+ if(['externa'].includes(id))return state.weather==='chuva'?'rain':'day';
+ if(['andar1','andar2'].includes(id))return 'day';
+ return 'calm';
+}
+/* =====================================================================
+   DIÁLOGO COM ESCOLHAS + efeitos
+   ===================================================================== */
+const dlg={active:false,lines:[],idx:0,choices:null,npc:null,mood:'neutral'};
+function startDialogue(inst){
+ const d=inst.def;
+ const table=DLG[d.id]||[{t:[0,99],r:0,l:['...'],c:[['...','+1']]}];
+ const hh=state.time/60;
+ let pick=table[0];
+ for(const e of table){if(hh>=e.t[0]&&hh<e.t[1]&&getRel(d.id)>=e.r){pick=e;break;}}
+ dlg.active=true;dlg.lines=pick.l;dlg.idx=0;dlg.npc=inst;dlg.mood='neutral';
+ dlg.after=pick.c||null;
+ inst.def.met=true;
+ state.scene='dialog';
+ audio.sfxKind('blip');
+}
+function dlgEffect(eff){
+ if(!eff)return;
+ eff.split('|').forEach(part=>{
+  if(part.startsWith('compra:')){const[id,val]=part.slice(7).split(',');
+   if(state.money>=+val){state.money-=+val;addItem(id,1);audio.sfxKind('coin');pushMsg('Dona Bia','Obrigada! Volte sempre!');}
+   else{pushMsg('Dona Bia','Fica pra próxima, moça...');}
+   return;}
+  if(part.startsWith('flag:')){state.flags[part.slice(5)]=true;return;}
+  const m=part.match(/^([+-]\d+)/);
+  if(m){addRel(dlg.npc.def.id,+m[1]);
+   if(part.includes('Sociabilidade'))state.soc=clamp(state.soc+ +m[1],0,100);
+   if(part.includes('Creatividade'))state.creat=clamp(state.creat+ +m[1],0,100);
+   if(part.includes('Conhecimento'))state.know=clamp(state.know+ +m[1],0,100);
+   state.happy=clamp(state.happy+ (m[1][0]==='+'?2:-2),0,100);}
+ });
+}
+function advanceDialogue(){
+ const line=dlg.lines[dlg.idx];
+ if(dlg.idx<dlg.lines.length-1){dlg.idx++;audio.sfxKind('blip');return;}
+ if(dlg.choices){ // mostrar escolhas
+  state.scene='choice';return;}
+ endDialogue();
+}
+function chooseOption(i){
+ const c=dlg.after[i];
+ dlgEffect(c[1]);
+ if(dlg.npc){
+  state.trust[dlg.npc.def.id]=(state.trust[dlg.npc.def.id]||0);
+  if(dlg.npc.def.id==='ceca')questProgress('primeiro_dia',2);
+ }
+ // consequências de flags
+ if(state.flags.quero_sala_antiga||state.flags.dica_sala_antiga){
+  if(!QUESTS.sala_antiga.done&&QUESTS.sala_antiga.state===0){QUESTS.sala_antiga.state=1;pushMsg('Missão atualizada: O mistério da sala desativada');}}
+ if(state.flags.livro_1994)questProgress('biblioteca',1);
+ state.scene='dialog';dlg.choices=null;dlg.after=null;
+ endDialogue();
+}
+function endDialogue(){
+ dlg.active=false;dlg.choices=null;dlg.npc=null;dlg.after=null;
+ state.scene='walk';
+}
+/* =====================================================================
+   INTERAÇÕES COM TILES / AÇÕES ESPECIAIS
+   ===================================================================== */
+function interactTile(ch,tx,ty){
+ const m=state.map;
+ if(ch==='A'){ // fliperama
+  startArcade();
+ } else if(ch==='x'&&(ty===9||ty===8)&&tx>=26&&tx<=27&&!state.flags.sala_antiga_aberta){
+  // entrada da sala antiga — interage com a porta trancada pelo sul
+  if(hasItem('chave')){state.flags.sala_antiga_aberta=true;removeItem('chave',1);
+   const m2=MAPS.andar2;if(m2.doorAntiga)m2.g[m2.doorAntiga.y][m2.doorAntiga.x]='x';
+   pushMsg('A chave girou. A sala antiga está aberta!');
+   questProgress('sala_antiga',2);questProgress('bilhete',2);}
+  else{pushMsg('Trancada. Algo se move atrás da porta...');}
+ } else if(ch==='x'){
+  pushMsg('Assoalho velho que range... parece que aqui ninguém pisa há anos.');
+ } else if(ch==='X'){
+  if(hasItem('chave')){state.flags.sala_antiga_aberta=true;removeItem('chave',1);
+   const m2=MAPS.andar2;if(m2.doorAntiga)m2.g[m2.doorAntiga.y][m2.doorAntiga.x]='x';
+   pushMsg('A chave girou. A sala antiga está aberta!');
+   questProgress('sala_antiga',2);questProgress('bilhete',2);}
+  else pushMsg('Trancada. Algo se move atrás da porta...');
+ } else if(ch==='O'){ // estante
+  if(state.map.id==='andar2'){ // estante da sala antiga
+   if(!state.flags.achou_foto){state.flags.achou_foto=true;addItem('foto',1);state.collect++;
+    pushMsg('Uma fotografia antiga! Turma de 1994 sorrindo no pátio.');}
+   if(respondNote()){pushMsg('Você deixou sua resposta onde o bilhete pediu.');}
+   questProgress('sala_antiga',3);
+   pushMsg('Cartas amarelas, poeira... e tanto silêncio que dá para ouvir 1994.');
+  } else if(state.map.id==='biblioteca'&&!hasItem('livro')&&(state.flags.livro_1994||getRel('vivi')>=5)){
+   addItem('livro',1);pushMsg('Você achou "Cartas de 1994"!');
+   questProgress('biblioteca',2);
+  } else pushMsg('Estante cheia de livros... nada de especial por aqui.');
+ } else if(ch==='M'){ // mural (externa)
+  if(!state.flags.leu_bilhete){state.flags.leu_bilhete=true;addItem('bilhete',1);
+   questProgress('bilhete',1);
+   pushMsg('Bilhete antigo: "Quem ler isto, responda. Procure a sala que ninguém usa. — 1994"');}
+  else pushMsg('O bilhete continua lá. Ninguém o tira.');
+ } else if(ch==='B'){ // lousa — entrar na aula
+  const subjByRoom={sala1a:['Matemática','História','Química'],sala1b:['Português','Geografia','Redação'],
+   labinfo:['Informática','Física'],labciencias:['Ciências','Biologia'],salaartes:['Artes'],salamusica:['Música']};
+  const list=subjByRoom[state.map.id];
+  if(list){state.scene='aula';state.classIdx=0;
+   state.currentSubject=list[(state.weekday-1)%list.length];
+   pushMsg('Aula de '+state.currentSubject+'! [Enter] fazer a atividade.');}
+  else if(!state.flags.estudou_hoje){
+   state.flags.estudou_hoje=true;state.know=clamp(state.know+3,0,100);
+   pushMsg('Você revisou a matéria no quadro. +3 conhecimento.');}
+  else pushMsg('A lousa está limpa.');
+ } else if(ch==='b'){ // banco
+  sitOnBench();
+ } else if(ch==='u'){ // carteira
+  sitAtDesk();
+ } else if(ch==='K'){ // carros
+  pushMsg('Carros de professores. Um deles tem um adesivo do PolyRumble.');
+ } else if(ch==='v'){ // computador
+  if(state.map.id==='labinfo')startMinigame('code');
+  else pushMsg('Microscópio e amostras. Ciências pura.');
+ } else if(ch==='S'){ // placa
+  showSign({x:tx*32,y:ty*32,txt:'Placa: "Área escolar. Preserve o patrimônio."'});
+ } else if(ch==='f'){ // jardim de flores
+  if(Math.random()<0.6){addItem('flor',1);pushMsg('Você colheu uma flor do jardim.');}
+  else pushMsg('As flores ainda estão crescendo.');
+ } else if(ch==='s'){ // armários
+  if(state.flags.leu_bilhete&&!hasItem('chave')&&!state.flags.chave_pegou){
+   state.flags.chave_pegou=true;addItem('chave',1);
+   questProgress('sala_antiga',1);
+   pushMsg('No fundo do armário 42... uma chave enferrujada!');}
+  else pushMsg('Armários. O seu é o de número 42.');
+ } else {pushMsg('Nada de interessante aqui.');}
+}
+function sitOnBench(){state.scene='sit';joyce.frame=0;
+ state.energy=clamp(state.energy+4,0,100);pushMsg('Você descansou um pouco no banco. +4 energia.');
+ setTimeout(()=>{if(state.scene==='sit')state.scene='walk';},2500);}
+function sitAtDesk(){state.scene='sit';joyce.frame=0;
+ pushMsg('Você se sentou na carteira. Espaço de estudo confortável.');
+ setTimeout(()=>{if(state.scene==='sit')state.scene='walk';},2000);}
+
+/* =====================================================================
+   FLIPERAMA (PolyRumble) — minigame funcional
+   ===================================================================== */
+const arcade={on:false,score:0,lives:3,bx:320,by:250,bvx:2.6,bvy:-2.6,px:280,w:64,over:false};
+function startArcade(){
+ if(!state.flags.achou_fliperama){state.flags.achou_fliperama=true;questProgress('fliperama',1);}
+ arcade.on=true;arcade.over=false;arcade.score=0;arcade.lives=3;
+ arcade.bx=320;arcade.by=250;arcade.bvx=2.4*(Math.random()<0.5?1:-1);arcade.bvy=-2.8;arcade.px=288;
+ arcade.bricks=null;
+ state.scene='arcade';audio.play('title');
+}
+function updateArcade(dt){
+ if(arcade.over){if(J(' ')||J('Enter')){endArcade();}return;}
+ const ax=AXIS();
+ arcade.px=clamp(arcade.px+ax.x*6,0,VW-arcade.w);
+ arcade.bx+=arcade.bvx;arcade.by+=arcade.bvy;
+ if(arcade.bx<6||arcade.bx>VW-6)arcade.bvx*=-1;
+ if(arcade.by<60)arcade.bvy*=-1;
+ // tijolos coloridos
+ if(!arcade.bricks){arcade.bricks=[];for(let r=0;r<4;r++)for(let c=0;c<10;c++)
+   arcade.bricks.push({x:40+c*56,y:70+r*18,alive:true});}
+ arcade.bricks.forEach(b=>{if(b.alive&&arcade.bx>b.x-6&&arcade.bx<b.x+50&&arcade.by>b.y-6&&arcade.by<b.y+14){
+   b.alive=false;arcade.bvy*=-1;arcade.score+=1250;audio.sfxKind('coin');}});
+ // raquete
+ if(arcade.by>330&&arcade.by<345&&arcade.bx>arcade.px-6&&arcade.bx<arcade.px+arcade.w+6){
+  arcade.bvy=-Math.abs(arcade.bvy);arcade.bvx=(arcade.bx-(arcade.px+arcade.w/2))/12;}
+ if(arcade.by>VH+10){arcade.lives--;audio.sfxKind('bad');
+  if(arcade.lives<=0){arcade.over=true;}
+  else{arcade.bx=320;arcade.by=250;arcade.bvy=-2.8;arcade.bvx=2.4*(Math.random()<0.5?1:-1);}}
+ if(arcade.score>=30000&&!QUESTS.fliperama.done){questProgress('fliperama',2);}
+}
+function endArcade(){
+ arcade.on=false;state.scene='walk';audio.play(mapMusic(state.map.id));
+ if(arcade.score>0){state.happy=clamp(state.happy+Math.min(15,arcade.score/4000),0,100);
+  state.energy=clamp(state.energy-5,0,100);}
+ if(arcade.score>=30000&&getRel('rafa')<50){addRel('rafa',10);pushMsg('Rafa: "CARA! Você passou de 30 mil?!"');}
+ pushMsg('PolyRumble: '+arcade.score+' pontos!');
+}
+
+/* =====================================================================
+   MINIGAMES DE AULA
+   ===================================================================== */
+let mg=null;
+function startMinigame(kind){
+ mg={kind,idx:0,score:0,tries:0,done:false,order:null,t:0,
+  answer:'',words:WORDS_GAME[Math.floor(Math.random()*WORDS_GAME.length)].split(''),
+  guessed:[],memSeq:[],memIn:0,memShow:0};
+ if(kind==='memory'){for(let i=0;i<8;i++)mg.memSeq.push(RI(0,3));mg.memShow=1.6;}
+ if(kind==='words'){mg.order=mg.words.map((w,i)=>i).sort(()=>Math.random()-0.5);}
+ if(kind==='code'){mg.answer=['',''];}
+ state.scene='minigame';audio.play('title');
+}
+function startClassMinigame(){
+ const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
+ const subj=wd[state.classIdx]||wd[0];
+ const mapKind={'Matemática':'math','Português':'words','Ciências':'quiz','História':'quiz',
+  'Geografia':'quiz','Informática':'code','Artes':'paint','Ed. Física':'sports','Música':'quiz',
+  'Química':'science','Biologia':'quiz','Física':'science','Interclasse':'sports'};
+ state.currentSubject=subj[0];
+ startMinigame(mapKind[subj[0]]||'quiz');
+}
+function minigameAnswer(i){
+ const item=QUIZ[mg.idx];
+ mg.tries++;
+ if(i===item.c){mg.score+=100;audio.sfxKind('ok');state.know=clamp(state.know+2,0,100);}
+ else{audio.sfxKind('bad');}
+ mg.idx++;
+ if(mg.idx>=Math.min(QUIZ.length,5))endMinigame();
+}
+function endMinigame(){
+ if(!mg)return;
+ const grade=Math.min(10,1+Math.floor(mg.score/40));
+ state.flags.ultima_nota=grade;
+ state.know=clamp(state.know+Math.floor(grade/2),0,100);
+ state.happy=clamp(state.happy+(grade>=7?6:-2),0,100);
+ state.rep=clamp(state.rep+(grade>=7?3:-1),0,100);
+ if(grade>=7)questProgress('primeiro_dia',3);
+ pushMsg('Nota da atividade: '+grade+'/10');
+ mg=null;state.scene=state.sceneWas||'walk';audio.play(mapMusic(state.map.id));
+}
+function updateMinigame(dt){
+ if(!mg)return;
+ mg.t+=dt;
+ if(mg.kind==='quiz'||mg.kind==='math'||mg.kind==='science'){
+  if(mg.kind==='math'){ // matemática: resposta digitada
+   for(let d=0;d<10;d++)if(J(String(d))&&mg.answer.length<3){mg.answer+=d;audio.sfxKind('blip');}
+   if(J('Backspace'))mg.answer=mg.answer.slice(0,-1);
+   if(J('Enter')){
+    const answers=['56','54','27'];
+    if(answers[mg.idx%3]===mg.answer.trim()){mg.score+=100;audio.sfxKind('ok');}else audio.sfxKind('bad');
+    mg.idx++;mg.answer='';
+    if(mg.idx>=3)endMinigame();}
+  } else {
+   const item=QUIZ[mg.idx%QUIZ.length];
+   for(let i=0;i<3;i++){if(J(String(i+1))){minigameAnswer(i);break;}}
+  }
+ }
+ else if(mg.kind==='words'){
+  if(J('Enter')){ // ordem correta fixa = ordem original; player pressiona espaço p/ embaralhar de novo
+   mg.order=mg.order.sort(()=>Math.random()-0.5);audio.sfxKind('blip');}
+  if(J(' ')){
+   // verifica se a ordem atual forma a palavra
+   const w=mg.order.map(i=>mg.words[i]).join('');
+   if(w===mg.words.join('')){mg.score+=100;audio.sfxKind('ok');endMinigame();}
+   else{audio.sfxKind('bad');mg.tries++;if(mg.tries>2)endMinigame();}
+  }
+ }
+ else if(mg.kind==='memory'){
+  if(mg.memShow>0){mg.memShow-=dt;return;}
+  const k=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].findIndex(kk=>J(kk));
+  if(k>=0){
+   if(k===mg.memSeq[mg.memIn]){mg.memIn++;audio.sfxKind('blip');
+    if(mg.memIn>=mg.memSeq.length){mg.score+=100;audio.sfxKind('ok');endMinigame();}}
+   else{audio.sfxKind('bad');mg.tries++;if(mg.tries>1)endMinigame();else{mg.memIn=0;mg.memShow=1.2;}}
+  }
+ }
+ else if(mg.kind==='code'){
+  // mini "programação": selecionar comando correto (1/2/3)
+  const item={q:'Repita 3 vezes: mover para frente',a:['repeat(3){frente()}','frente();frente();frente();frente()','while(frente)'],c:0};
+  for(let i=0;i<3;i++)if(J(String(i+1))){if(i===item.c){mg.score+=100;audio.sfxKind('ok');}else audio.sfxKind('bad');mg.idx++;if(mg.idx>=3)endMinigame();else mg.nextQ=true;}
+ }
+ else if(mg.kind==='paint'){
+  // "pinte" células 8x8 com direções; qualquer 12 pinta = sucesso
+  if(!mg.grid){mg.grid=[];for(let i=0;i<64;i++)mg.grid.push(0);}
+  const dirs={'ArrowUp':-8,'ArrowDown':8,'ArrowLeft':-1,'ArrowRight':1,' ':null};
+  for(const k in dirs){if(J(k)){const cur=mg.cursor||0;
+    let n=cur+(dirs[k]===null?0:dirs[k]);n=clamp(n,0,63);mg.cursor=n;mg.grid[n]=1;audio.sfxKind('blip');}}
+  if(mg.grid.filter(v=>v).length>=12){mg.score+=100;audio.sfxKind('ok');
+   state.creat=clamp(state.creat+3,0,100);endMinigame();}
+ }
+ else if(mg.kind==='sports'){
+  // aperte espaço no momento certo (barra oscilante)
+  if(mg.bar===undefined)mg.bar=0;
+  mg.bar+=dt*1.4;if(mg.bar>2)mg.bar-=2;
+  if(J(' ')){const off=Math.abs(mg.bar-1);
+   if(off<0.15){mg.score+=100;audio.sfxKind('ok');endMinigame();}
+   else{audio.sfxKind('bad');mg.tries++;if(mg.tries>=3)endMinigame();}}
+ }
+}
+/* =====================================================================
+   AULAS / TEMPO / EVENTOS
+   ===================================================================== */
+state.classMap=null;state.classIdx=0;state.currentSubject=null;
+const BELL_TIMES=[[7.5*60,'Manhã'],[9*60,'Aula 2'],[10*60,'Recreio'],[10.5*60,'Aula 3'],[12*60,'Almoço'],[13*60,'Atividades'],[14.5*60,'Fim']];
+let lastBell=-1;
+function timeTick(dt){
+ if(state.scene==='walk'||state.scene==='sit'||state.scene==='phone'||state.scene==='map'||state.scene==='journal'||state.scene==='inv'){
+  const prev=state.time;
+  state.time+=dt*(state.scene==='walk'?4:1.2); // tempo passa mais rápido ao explorar
+  const hhNow=state.time/60;
+  for(const [bt,label] of BELL_TIMES){
+   if(prev/60<bt&&hhNow>=bt&&lastBell!==bt){lastBell=bt;audio.sfxKind('bell');
+    pushToast('Campainha: '+label);break;}}
+  if(state.time>=15*60){endDay();}
+ }
+}
+function periodName(){
+ const hh=state.time/60;
+ if(hh<7.5)return 'chegada';
+ if(hh<9)return 'aula 1';
+ if(hh<10)return 'aula 2';
+ if(hh<10.5)return 'recreio';
+ if(hh<12)return 'aula 3';
+ if(hh<13)return 'almoço';
+ if(hh<14.5)return 'atividades';
+ return 'encerramento';
+}
+function endDay(){
+ state.scene='endday';
+ // avalia finais
+ evaluateEndings();
+ if(state.day>=5){state.scene='ending';return;}
+ state.day++;state.weekday=(state.weekday%5)+1;
+ state.time=7*60;lastBell=-1;
+ state.energy=clamp(state.energy+40,0,100);
+ state.weather=['sol','sol','nuvem','chuva'][RI(0,3)];
+ state.flags.estudou_hoje=false;
+ switchMap('externa',19*32,5*32);
+ pushMsg('Novo dia! '+weekdayName()+' — clima: '+state.weather);
+}
+function weekdayName(){return ['Segunda','Terça','Quarta','Quinta','Sexta'][state.weekday-1]||'Segunda';}
+function enterClass(){
+ const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
+ state.classIdx=0;state.classMap=wd[0][1];state.currentSubject=wd[0][0];
+ state.scene='aula';
+ switchMap(state.classMap,7*32,6*32);
+ pushMsg('Aula de '+state.currentSubject+' começou. Boa aula!');
+}
+function nextClass(){
+ const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
+ if(state.classIdx<wd.length-1){state.classIdx++;
+  state.classMap=wd[state.classIdx][1];state.currentSubject=wd[state.classIdx][0];
+  switchMap(state.classMap,7*32,6*32);
+  pushMsg('Próxima aula: '+state.currentSubject);}
+ else{state.scene='walk';pushMsg('Aulas do período terminaram!');}
+}
+/* eventos especiais por dia */
+const SPECIAL_EVENTS={
+ 2:{name:'Dia chuvoso',fx:()=>{state.weather='chuva';}},
+ 3:{name:'Feira de ciências',fx:()=>{pushMsg('A feira de ciências tomou conta do pátio!');state.rep=clamp(state.rep+3,0,100);}},
+ 4:{name:'Campeonato esportivo',fx:()=>{pushMsg('Campeonato na quadra! Torça pelo time!');}},
+ 5:{name:'Festival de talentos',fx:()=>{pushMsg('Hoje tem festival de talentos no auditório!');state.happy=clamp(state.happy+5,0,100);}},
+};
+/* =====================================================================
+   FINAIS ALTERNATIVOS
+   ===================================================================== */
+const ENDINGS={
+ exemplar:{name:'A Estudante Exemplar',cond:s=>s.know>=60&&s.rep>=50},
+ amizades:{name:'Amizades para Sempre',cond:s=>{let c=0;NPCS.forEach(n=>{if(n.role==='aluna'||n.role==='aluno'){if(getRel(n.id)>=40)c++;}});return c>=3;}},
+ artista:{name:'A Artista da Escola',cond:s=>s.creat>=55},
+ descoberta:{name:'A Grande Descoberta',cond:s=>s.flags.sala_antiga_aberta&&QUESTS.sala_antiga.done},
+ popular:{name:'A Estudante Popular',cond:s=>{let c=0;NPCS.forEach(n=>{if(n.role==='aluna'||n.role==='aluno'){if(getRel(n.id)>=20)c++;}});return c>=6;}},
+ jornada:{name:'Uma Jornada Inesperada',cond:s=>true},
+};
+const SECRET_END={name:'O Final Secreto: A Guardiã das Cartas',cond:s=>hasItem('livro')&&s.flags.respondeu_bilhete&&getRel('luna')>=50};
+function evaluateEndings(){
+ state.unlockedEnds=state.unlockedEnds||[];
+ let chosen='jornada';
+ for(const k in ENDINGS){if(ENDINGS[k].cond(state))chosen=k;}
+ if(SECRET_END.cond(state))chosen='secret';
+ state.finalCho=chosen;
+ if(!state.unlockedEnds.includes(chosen))state.unlockedEnds.push(chosen);
+}
+function respondNote(){
+ if(hasItem('bilhete')&&!state.flags.respondeu_bilhete){
+  state.flags.respondeu_bilhete=true;removeItem('bilhete',1);
+  questProgress('bilhete',3);
+  pushMsg('Você respondeu ao bilhete de 1994. Algo mudou no ar da escola...');
+  state.happy=clamp(state.happy+10,0,100);
+  return true;}
+ return false;
+}
+/* =====================================================================
+   RENDERIZAÇÃO
+   ===================================================================== */
+const rainDrops=[];for(let i=0;i<80;i++)rainDrops.push({x:R(0,VW),y:R(0,VH),s:R(2,5)});
+function skyTint(){
+ const hh=state.time/60;
+ if(hh<7)return 'rgba(30,30,80,0.25)';
+ if(hh<8)return 'rgba(255,180,120,0.08)';
+ if(hh>=17)return 'rgba(40,40,90,0.3)';
+ if(hh>=16)return 'rgba(255,150,80,0.12)';
+ return null;
+}
+function renderMap(){
+ const m=state.map;
+ const x0=Math.floor(camX/32),y0=Math.floor(camY/32);
+ const x1=Math.min(m.w-1,x0+VW/32+1),y1=Math.min(m.h-1,y0+VH/32+1);
+ for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+  tilePainter(m.g[ty][tx],CTX,tx*32-camX|0,ty*32-camY|0,sseed(tx,ty));
+ }
+ // placas
+ CTX.font='7px monospace';
+ m.signs.forEach(s=>{const sx=s.x-camX,sy=s.y-camY;
+  if(sx>-100&&sx<VW+100){CTX.fillStyle='rgba(20,20,30,0.7)';
+   const w=CTX.measureText(s.txt).width+8;
+   CTX.fillRect(sx-w/2+16,sy-14,w,12);
+   CTX.fillStyle='#f4e6b0';CTX.fillText(s.txt,sx-w/2+20,sy-5);}});
+ // rótulos de portas
+ m.doors.forEach(d=>{if(!d.label)return;
+  const sx=d.x-camX+d.w/2,sy=d.y-camY;
+  if(sx>-100&&sx<VW+100){CTX.fillStyle='rgba(30,25,45,0.75)';
+   const w=CTX.measureText(d.label).width+8;
+   CTX.fillRect(sx-w/2,sy-22,w,11);
+   CTX.fillStyle='#e8d8b0';CTX.fillText(d.label,sx-w/2+4,sy-13);}});
+ // entidades com y-sort
+ const ents=[];
+ npcInstances.forEach(n=>{if(n.map===m.id)ents.push({y:n.y,draw:()=>drawNPC(n)});});
+ ents.push({y:joyce.y,draw:drawJoyce});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.draw());
+ // clima
+ if(state.weather==='chuva'){
+  CTX.strokeStyle='rgba(140,180,220,0.5)';CTX.beginPath();
+  rainDrops.forEach(r=>{r.y+=r.s;r.x-=r.s*0.3;if(r.y>VH){r.y=-5;r.x=R(0,VW);}
+   CTX.moveTo(r.x,r.y);CTX.lineTo(r.x-1.5,r.y+6);});
+  CTX.stroke();}
+ const tint=skyTint();if(tint){CTX.fillStyle=tint;CTX.fillRect(0,0,VW,VH);}
+ // transição
+ if(state.transition>0){state.transition-=0.02;
+  CTX.fillStyle='rgba(10,10,20,'+clamp(state.transition,0,1)+')';CTX.fillRect(0,0,VW,VH);}
+}
+function drawSpriteAt(c,frame,x,y,flip){
+ CTX.save();
+ if(flip){CTX.translate(x+20,y);CTX.scale(-1,1);CTX.drawImage(frame,0,0);}
+ else CTX.drawImage(frame,x,y);
+ CTX.restore();
+}
+function charFrame(frames,dir,f){
+ if(dir==='d')return f?frames.f1:frames.f0;
+ if(dir==='b')return f?frames.b1:frames.b0;
+ if(dir==='r')return f?frames.r1:frames.r0;
+ return f?frames.l1:frames.l0;
+}
+function drawJoyce(){
+ const x=joyce.x-camX-10,y=joyce.y-camY-24;
+ // sombra
+ CTX.fillStyle='rgba(0,0,0,0.25)';CTX.beginPath();CTX.ellipse(joyce.x-camX,joyce.y-camY+10,10,4,0,0,7);CTX.fill();
+ let f;
+ if(state.scene==='sit')f=FRAMES.sit;
+ else if(state.scene==='phone')f=FRAMES.phone;
+ else if(state.scene==='wave')f=FRAMES.wave;
+ else f=charFrame(FRAMES,joyce.dir,joyce.moving?joyce.frame:0);
+ drawSpriteAt(null,f,x,y,false);
+ // marcador de interação
+ if(state.scene==='walk'){
+  const t=interactTarget();
+  if(t&&(t.type==='npc'||t.type==='door')){
+   CTX.fillStyle='#f4e6b0';CTX.font='bold 9px monospace';CTX.fillText('E',joyce.x-camX-3,joyce.y-camY-30);}}
+}
+function drawNPC(n){
+ const x=n.x-camX-8,y=n.y-camY-18;
+ CTX.fillStyle='rgba(0,0,0,0.2)';CTX.beginPath();CTX.ellipse(n.x-camX,n.y-camY+9,8,3,0,0,7);CTX.fill();
+ drawSpriteAt(null,charFrame(n.def.frames,n.dir,n.moving?n.frame:0),x,y,false);
+ // indicador de fala disponível
+ if(state.scene==='walk'&&Math.hypot(n.x-joyce.x,n.y-joyce.y)<46&&!n.def.met){
+  CTX.fillStyle='#7ec4e8';CTX.font='bold 8px monospace';CTX.fillText('!',n.x-camX-2,y-6);}
+}
+
+/* ---------- HUD ---------- */
+function bar(x,y,w,h,v,color,back){
+ CTX.fillStyle=back||'#1a1a26';CTX.fillRect(x,y,w,h);
+ CTX.fillStyle=color;CTX.fillRect(x+1,y+1,(w-2)*clamp(v/100,0,1),h-2);
+ CTX.strokeStyle='#3a3a4a';CTX.strokeRect(x+.5,y+.5,w-1,h-1);
+}
+function renderHUD(){
+ CTX.fillStyle='rgba(15,15,25,0.82)';CTX.fillRect(4,4,170,46);
+ CTX.strokeStyle='#4a4a6a';CTX.strokeRect(4.5,4.5,170,46);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 9px monospace';
+ const hh=Math.floor(state.time/60),mm=Math.floor(state.time%60);
+ CTX.fillText(weekdayName()+' '+state.day+'  '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'),10,16);
+ CTX.fillText('R$ '+state.money,110,16);
+ bar(10,22,80,6,state.energy,'#7ac74f');
+ bar(10,32,80,6,state.happy,'#e8a04a');
+ CTX.fillStyle='#9a9ab0';CTX.font='7px monospace';
+ CTX.fillText('energia',95,28);CTX.fillText('ânimo',95,38);
+ CTX.fillStyle='#c9c9d9';CTX.fillText(periodName(),10,44);
+ CTX.fillText('SAB:'+Math.floor(state.know)+' SOC:'+Math.floor(state.soc)+' CRI:'+Math.floor(state.creat)+' REP:'+Math.floor(state.rep),10,54);
+ // missão ativa
+ let qi=0;for(const k in QUESTS){if(!QUESTS[k].done){qi++;
+  CTX.fillStyle='rgba(15,15,25,0.75)';CTX.fillRect(4,VH-30-qi*13,240,12);
+  CTX.fillStyle='#e8d8b0';CTX.font='7px monospace';
+  CTX.fillText('◈ '+QUESTS[k].name+' ('+QUESTS[k].state+'/'+QUESTS[k].steps.length+')',8,VH-21-qi*13);
+  if(qi>=2)break;}}
+ // dicas de teclas
+ CTX.fillStyle='rgba(15,15,25,0.6)';CTX.fillRect(VW-150,VH-20,146,16);
+ CTX.fillStyle='#8a8aa0';CTX.font='7px monospace';
+ CTX.fillText('E interagir · P celular · J missões · M mapa',VW-146,VH-8);
+}
+
+/* ---------- diálogo ---------- */
+function renderDialogue(){
+ if(!dlg.active)return;
+ const npc=dlg.npc?dlg.npc.def:null;
+ const H=110,Y=VH-H-6;
+ CTX.fillStyle='rgba(12,12,22,0.92)';CTX.fillRect(6,Y,VW-12,H);
+ CTX.strokeStyle='#5a5a8a';CTX.strokeRect(6.5,Y+.5,VW-13,H-1);
+ if(npc){const p=npc.portrait[dlg.mood]||npc.portrait.neutral;
+  CTX.fillStyle='#1e1e30';CTX.fillRect(Y>0?14:14,Y+12,66,66);
+  CTX.strokeStyle='#6a6a9a';CTX.strokeRect(14.5,Y+12.5,66,66);
+  CTX.drawImage(p,20,Y+18,54,54);
+  CTX.fillStyle=npc.role==='professor'||npc.role==='professora'||npc.role==='funci'?'#e8a04a':'#7ec4e8';
+  CTX.font='bold 9px monospace';CTX.fillText(npc.name,88,Y+24);}
+ CTX.fillStyle='#f0f0f0';CTX.font='9px monospace';
+ wrapText(dlg.lines[dlg.idx],npc?88:16,Y+40,VW-(npc?104:32),13);
+ CTX.fillStyle='#f4e6b0';CTX.fillText(npc?'[Espaço] continuar':'[Espaço] fechar',VW-110,Y+H-8);
+}
+function wrapText(txt,x,y,maxW,lh){
+ const words=txt.split(' ');let line='',yy=y;
+ words.forEach(w=>{const t=line+w+' ';
+  if(CTX.measureText(t).width>maxW){CTX.fillText(line,x,yy);line=w+' ';yy+=lh;}
+  else line=t;});
+ CTX.fillText(line,x,yy);
+}
+function renderChoices(){
+ if(state.scene!=='choice'||!dlg.after)return;
+ CTX.fillStyle='rgba(12,12,22,0.95)';CTX.fillRect(VW/2-160,VH/2-60,320,110);
+ CTX.strokeStyle='#7a5ac9';CTX.strokeRect(VW/2-159.5,VH/2-59.5,320,110);
+ CTX.fillStyle='#e8d8b0';CTX.font='bold 9px monospace';
+ CTX.fillText('O que Joyce responde?',VW/2-150,VH/2-44);
+ CTX.font='9px monospace';
+ dlg.after.forEach((c,i)=>{
+  const y=VH/2-24+i*22;
+  CTX.fillStyle='#1e1e34';CTX.fillRect(VW/2-150,y-10,300,17);
+  CTX.strokeStyle=dlg.choiceSel===i?'#f4e6b0':'#3a3a5a';CTX.strokeRect(VW/2-149.5,y-9.5,300,17);
+  CTX.fillStyle=dlg.choiceSel===i?'#fff':'#c9c9d9';
+  CTX.fillText((i+1)+'. '+c[0],VW/2-142,y+2);});
+ CTX.fillStyle='#8a8aa0';CTX.fillText('1/2/3 escolher',VW/2-150,VH/2+44);
+}
+
+/* ---------- celular ---------- */
+function renderPhone(){
+ if(state.scene!=='phone')return;
+ const px=VW/2-70,py=30,pw=140,ph=290;
+ CTX.fillStyle='#1a1a24';CTX.fillRect(px-4,py-4,pw+8,ph+8);
+ CTX.fillStyle='#2e2e3e';CTX.fillRect(px,py,pw,ph);
+ CTX.fillStyle='#0e0e16';CTX.fillRect(px+4,py+4,pw-8,ph-30);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 8px monospace';
+ CTX.fillText('JoyPhone',px+8,py+14);
+ CTX.fillText(weekdayName()+' '+state.day,px+pw-52,py+14);
+ if(state.phoneApp){
+  // título do app
+  CTX.fillStyle='#3de08a';CTX.font='bold 8px monospace';
+  CTX.fillText(APP_NAMES[state.phoneApp],px+8,py+22);
+  CTX.font='7px monospace';let yy=py+36;
+  const inner=(txt,col)=>{CTX.fillStyle=col||'#c9c9d9';wrapText(txt,px+8,yy,pw-20,9);yy+=ctxLines(txt,pw-20)*9+4;};
+  if(state.phoneApp==='msgs'){
+   if(!state.msgs.length)inner('Sem mensagens ainda. Converse com gente!');
+   state.msgs.slice(-7).forEach(ms=>{CTX.fillStyle=ms.read?'#6a6a80':'#7ec4e8';
+    CTX.fillText('['+ms.from+']',px+8,yy);CTX.fillStyle='#c9c9d9';
+    wrapText(ms.text,px+58,yy,pw-70,9);yy+=ctxLines(ms.text,pw-70)*9+5;});
+   state.msgs.forEach(m=>m.read=true);}
+  else if(state.phoneApp==='contatos'){
+   NPCS.forEach(n=>{CTX.fillStyle='#c9c9d9';CTX.fillText(n.name,px+8,yy);
+    CTX.fillStyle='#4a4a60';CTX.fillText('rel '+(n.role==='funci'?'♥':getRel(n.id)),px+pw-40,yy);yy+=10;});}
+  else if(state.phoneApp==='calendario'){
+   inner('Semana escolar — Semana 1');inner('Seg: aulas normais');inner('Ter: Dia chuvoso');inner('Qua: Feira de ciências');inner('Qui: Campeonato');inner('Sex: Festival de talentos');}
+  else if(state.phoneApp==='mapa'){
+   inner('Mapa da escola:');inner('• Pátio e quadra — térreo');inner('• Salas 1A/1B, cantina, recepção — 1º andar');inner('• Biblioteca, labs, artes, música — 2º andar');inner('• Sala antiga: ???');}
+  else if(state.phoneApp==='notas'){
+   inner('Suas notas:');const g=state.flags.ultima_nota;inner(g?('Última atividade: '+g+'/10'):'Nenhuma atividade ainda.');
+   inner('Conhecimento: '+Math.floor(state.know)+'/100');}
+  else if(state.phoneApp==='tarefas'){
+   let any=false;for(const k in QUESTS){any=true;const q=QUESTS[k];
+    CTX.fillStyle=q.done?'#3de08a':'#e8a04a';CTX.fillText((q.done?'✓ ':'◈ ')+q.name,px+8,yy);
+    if(!q.done&&q.steps[q.state]){CTX.fillStyle='#6a6a80';CTX.fillText('  → '+q.steps[q.state],px+8,yy+8);yy+=8;}
+    yy+=11;}
+   if(!any)inner('Nenhuma tarefa.');}
+  else if(state.phoneApp==='galeria'){
+   inner('Fotos: '+state.collect+'/5');inner('Colete fotografias antigas pela escola!');
+   if(hasItem('foto'))inner('Você tem uma foto de 1994 na mochila.');}
+  else if(state.phoneApp==='diario'){
+   inner('Diário da Joyce — Dia '+state.day);
+   inner(state.flags.leu_bilhete?'Achei um bilhete de 1994 no mural. Quem escreveu? A sala antiga guarda algo.':'Primeiro dia de volta. Tudo parece maior do que eu lembrava.');
+   inner('Amizades fortes: '+NPCS.filter(n=>getRel(n.id)>=30).map(n=>n.name.split(' ')[0]).join(', '));}
+  else if(state.phoneApp==='social'){
+   inner('Escolagram — trendings:');
+   inner('• @duda.art: novo mural lindíssimo');inner('• @paulo.risada: piada ruim do dia');inner('• @rafa.play: recorde quase lá!');inner('• @luna.???: conta vazia. inquietante.');}
+  // botão voltar
+  CTX.fillStyle='#3a3a52';CTX.fillRect(px+4,py+ph-22,pw-8,16);
+  CTX.fillStyle='#f0f0f0';CTX.font='7px monospace';CTX.fillText('[X] voltar',px+pw/2-24,py+ph-11);
+ } else {
+  // grade de apps
+  CTX.font='7px monospace';
+  PHONE_APPS.forEach((a,i)=>{
+   const col=i%3,row=Math.floor(i/3);
+   const ax=px+10+col*42,ay=py+18+row*46;
+   CTX.fillStyle=['#e35d6a','#7ec4e8','#f4c542','#5b4a9e','#4fc9a8','#e8843d','#e88ac2','#8a8aa0','#3de08a'][i];
+   CTX.fillRect(ax,ay,34,28);
+   CTX.fillStyle='#1a1a24';CTX.fillText(APP_NAMES[a].slice(0,9),ax+2,ay+38);});
+ }
+}
+function ctxLines(txt,w){const words=txt.split(' ');let l=1,line='';
+ words.forEach(wd=>{const t=line+wd+' ';if(CTX.measureText(t).width>w){l++;line=wd+' ';}else line=t;});return l;}
+
+/* ---------- diário de missões ---------- */
+function renderJournal(){
+ if(state.scene!=='journal')return;
+ CTX.fillStyle='rgba(8,8,16,0.9)';CTX.fillRect(30,20,VW-60,VH-40);
+ CTX.strokeStyle='#8a6a4a';CTX.strokeRect(30.5,20.5,VW-61,VH-41); CTX.fillStyle='#e8c85a';CTX.font='bold 12px monospace';
+ CTX.fillText('DIÁRIO DE MISSÕES',44,40);
+ CTX.font='8px monospace';
+ let yy=60;
+ for(const k in QUESTS){const q=QUESTS[k];
+  CTX.fillStyle=q.done?'#3de08a':'#f0f0f0';
+  CTX.fillText((q.done?'[concluída] ':'[em andamento] ')+q.name,44,yy);yy+=11;
+  q.steps.forEach((s,i)=>{CTX.fillStyle=i<q.state?'#3de08a':'#6a6a80';
+   CTX.fillText('  '+(i<q.state?'✓':'•')+' '+s,52,yy);yy+=10;});
+  yy+=6;}
+ CTX.fillStyle='#8a8aa0';CTX.fillText('[J] fechar',VW-100,VH-30);
+}
+/* ---------- inventário ---------- */
+const invUI={sel:0};
+function renderInventory(){
+ if(state.scene!=='inv')return;
+ CTX.fillStyle='rgba(8,8,16,0.9)';CTX.fillRect(30,20,VW-60,VH-40);
+ CTX.strokeStyle='#5a5a8a';CTX.strokeRect(30.5,20.5,VW-61,VH-41);
+ CTX.fillStyle='#7ec4e8';CTX.font='bold 12px monospace';
+ CTX.fillText('MOCHILA DA JOYCE',44,40);
+ CTX.font='9px monospace';
+ if(!state.inventory.length){CTX.fillStyle='#6a6a80';CTX.fillText('(vazia)',44,60);}
+ state.inventory.forEach((it,i)=>{
+  const y=60+i*20,sel=invUI.sel===i;
+  if(sel){CTX.fillStyle='rgba(60,60,100,0.6)';CTX.fillRect(40,y-11,260,17);}
+  const def=ITEMS[it.id];
+  CTX.fillStyle=sel?'#fff':'#c9c9d9';
+  CTX.fillText((sel?'▶ ':'  ')+(def?def.name:it.id)+(it.n>1?' x'+it.n:''),44,y);
+ });
+ const cur=state.inventory[invUI.sel];
+ if(cur&&ITEMS[cur.id]){
+  const def=ITEMS[cur.id];
+  // ícone ampliado
+  if(ICONS[def.icon]){const ic=buildSprite(ICONS[def.icon],{'W':'#fff','k':'#8a5a3a','K':'#4a2d1d','r':'#c94f42','b':'#8a8a90','G':'#3a6a3a','F':'#e8a04a','O':'#e07b2a','f':'#4f9e5a','R':'#c94f42','w':'#a8d8e8','g':'#3a6a3a'},3);
+   CTX.drawImage(ic,320,56);}
+  CTX.fillStyle='#e8d8b0';CTX.font='bold 9px monospace';
+  CTX.fillText(def.name,320,110);
+  CTX.fillStyle='#a0a0b8';CTX.font='8px monospace';
+  wrapText(def.desc,320,124,260,10);
+  CTX.fillStyle='#6a6a80';
+  CTX.fillText('Categoria: '+def.cat,320,160);
+  if(cur.id==='lanche'||cur.id==='cafe'){
+   CTX.fillStyle='#3de08a';CTX.fillText('[Espaço] usar',320,180);}
+  if(cur.id==='flor'){CTX.fillStyle='#e88ac2';CTX.fillText('[Espaço] presentear alguém próximo (fale antes)',320,180);}
+ }
+ CTX.fillStyle='#8a8aa0';CTX.fillText('↑↓ escolher · Espaço usar · [I] fechar',44,VH-30);
+}
+function dispatchInv(){
+ if(J('i')||J('I')||J('Escape'))state.scene='walk';
+ if(J('ArrowUp'))invUI.sel=(invUI.sel+state.inventory.length-1)%Math.max(1,state.inventory.length);
+ if(J('ArrowDown'))invUI.sel=(invUI.sel+1)%Math.max(1,state.inventory.length);
+ if(J(' ')&&state.inventory.length){
+  const cur=state.inventory[Math.min(invUI.sel,state.inventory.length-1)];
+  if(cur.id==='lanche'){removeItem('lanche',1);state.energy=clamp(state.energy+20,0,100);pushToast('Pão de queijo delicioso! +20 energia');audio.sfxKind('ok');}
+  else if(cur.id==='cafe'){removeItem('cafe',1);state.energy=clamp(state.energy+10,0,100);pushToast('Cafezinho! +10 energia');audio.sfxKind('ok');}
+  else if(cur.id==='flor'){pushToast('Guarde a flor para presentear alguém numa conversa!');}
+ }
+}
+/* ---------- mapa geral ---------- */
+function renderBigMap(){
+ if(state.scene!=='map')return;
+ CTX.fillStyle='rgba(8,8,16,0.92)';CTX.fillRect(40,16,VW-80,VH-32);
+ CTX.strokeStyle='#5a5a8a';CTX.strokeRect(40.5,16.5,VW-81,VH-33);
+ CTX.fillStyle='#7ec4e8';CTX.font='bold 10px monospace';CTX.fillText('MAPA DA ESCOLA',54,34);
+ CTX.font='8px monospace';CTX.fillStyle='#c9c9d9';
+ const lines=['        ┌────────────┐','        │  2º ANDAR  │  Biblioteca · Labs · Artes · Música','        └─────┬──────┘','┌────────────┴────────────┐','│       1º ANDAR          │  Salas 1A/1B · Secretaria · Cantina','│   Recepção ▼            │  Refeitório · Diretoria','└────────────┬────────────┘','        ┌────┴────┐','        │ PÁTIO   │  Quadra · Jardim · Estacionamento','        └─────────┘','        [PORTÃO — Rua]','','Você está em: '+(state.map?state.map.name:'—')];
+ lines.forEach((l,i)=>CTX.fillText(l,54,50+i*11));
+ CTX.fillStyle='#8a8aa0';CTX.fillText('[M] fechar',VW-110,VH-26);
+}
+/* =====================================================================
+   TELA DE TÍTULO + INTRO CINEMÁTICA
+   ===================================================================== */
+const title={sel:0,t:0,hasSave:false};
+const MENU_ITEMS=['Novo Jogo','Continuar','Configurações','Créditos'];
+function renderTitle(){
+ title.t+=0.016;
+ // céu gradiente
+ const gr=CTX.createLinearGradient(0,0,0,VH);
+ gr.addColorStop(0,'#2b3a67');gr.addColorStop(0.6,'#e88a5a');gr.addColorStop(1,'#e8b56a');
+ CTX.fillStyle=gr;CTX.fillRect(0,0,VW,VH);
+ // sol
+ CTX.fillStyle='#f4e6b0';CTX.beginPath();CTX.arc(VW-90,90,26,0,7);CTX.fill();
+ // prédio da escola ao fundo
+ CTX.fillStyle='#7a4c3d';CTX.fillRect(120,140,400,120);
+ CTX.fillStyle='#8a5a4a';CTX.fillRect(140,100,80,160);CTX.fillRect(420,110,70,150);
+ CTX.fillStyle='#e8433d';CTX.fillRect(300,120,60,20);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 8px monospace';CTX.fillText('E.E. JOYCE PRADO',306,133);
+ // janelas acesas piscando
+ for(let i=0;i<6;i++)for(let j=0;j<2;j++){
+  const on=(Math.floor(title.t*2)+i+j)%3!==0;
+  CTX.fillStyle=on?'#f4e6b0':'#3a3a44';
+  CTX.fillRect(140+i*60+j*0,150+j*40,14,16);
+  CTX.fillStyle=on?'#f4e6b0':'#3a3a44';CTX.fillRect(180+i*60,150+j*40,14,16);}
+ // chão
+ CTX.fillStyle='#4a7a3a';CTX.fillRect(0,260,VW,100);
+ CTX.fillStyle='#3d6a30';for(let i=0;i<VW;i+=8)CTX.fillRect(i,260+((i/8)%3)*2,4,2);
+ // Joyce parada olhando a escola, mochila
+ CTX.drawImage(FRAMES.b0,304,222,40,58);
+ // pássaros
+ for(let i=0;i<3;i++){const bx=(title.t*20+i*130)%(VW+40)-20;
+  CTX.strokeStyle='#2b3a67';CTX.beginPath();
+  CTX.moveTo(bx,60+i*18);CTX.lineTo(bx+6,56+i*18);CTX.lineTo(bx+12,60+i*18);CTX.stroke();}
+ // logo
+ CTX.textAlign='center';
+ CTX.fillStyle='#1e1633';CTX.font='bold 44px monospace';
+ CTX.fillText('JOYCE',VW/2+2,62);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 42px monospace';
+ CTX.fillText('JOYCE',VW/2,60);
+ CTX.fillStyle='#3de08a';CTX.font='bold 13px monospace';
+ CTX.fillText('~ De Volta à Escola ~',VW/2,82);
+ CTX.textAlign='left';
+ // menu
+ MENU_ITEMS.forEach((it,i)=>{
+  const y=190+i*22,sel=title.sel===i;
+  if(sel){CTX.fillStyle='rgba(30,22,51,0.85)';CTX.fillRect(VW/2-80,y-12,160,18);
+   CTX.fillStyle='#f4e6b0';CTX.fillText('▶',VW/2-70,y);}
+  CTX.fillStyle=sel?'#fff':'rgba(240,240,240,0.85)';
+  CTX.font=sel?'bold 11px monospace':'10px monospace';
+  CTX.textAlign='center';CTX.fillText(it,VW/2,y);CTX.textAlign='left';});
+ CTX.fillStyle='rgba(255,255,255,0.6)';CTX.font='7px monospace';CTX.textAlign='center';
+ CTX.fillText('↑↓ escolher · Enter confirmar',VW/2,VH-14);CTX.textAlign='left';
+ if(!title.hasSave)title.hasSave=!!store.get(SAVE_KEY);
+}
+const INTRO=[
+ {txt:'Segunda-feira. 7h da manhã.',sub:'Joyce volta à escola onde tudo começou.'},
+ {txt:'"Acho que a escola cresceu...',sub:'...ou fui eu que fiquei pequena."'},
+ {txt:'Um bilhete preso no mural balança ao vento.',sub:'Ninguém mais parece notá-lo.'},
+ {txt:'JOYCE — De Volta à Escola',sub:'Um dia de cada vez.'},
+];
+const intro={idx:0,t:0};
+function renderIntro(){
+ intro.t+=0.016;
+ CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
+ const sc=INTRO[intro.idx];
+ // cena pixel simples por índice
+ if(intro.idx===0){ // rua de manhã
+  CTX.fillStyle='#e8a04a';CTX.fillRect(0,0,VW,180);
+  CTX.fillStyle='#f4e6b0';CTX.beginPath();CTX.arc(520,60,30,0,7);CTX.fill();
+  CTX.fillStyle='#7a4c3d';CTX.fillRect(0,140,VW,60);
+  CTX.fillStyle='#c9b28a';CTX.fillRect(0,200,VW,160);
+  CTX.fillStyle='#8a8a90';for(let i=0;i<8;i++)CTX.fillRect(20+i*80,196,40,8);
+  CTX.drawImage(FRAMES.f0,60,180,40,58);
+ } else if(intro.idx===1){
+  CTX.drawImage(FRAMES.f0,300,120,40,58);
+  CTX.fillStyle='rgba(255,255,255,0.08)';
+  for(let i=0;i<5;i++)CTX.fillRect(0,120+i*30,VW,2);
+ } else if(intro.idx===2){
+  CTX.fillStyle='#69b04b';CTX.fillRect(0,200,VW,160);
+  CTX.fillStyle='#54586a';CTX.fillRect(200,180,60,40);
+  CTX.fillStyle='#f4e6b0';CTX.fillRect(228,186,10,8);
+  CTX.drawImage(FRAMES.f0,100,170,40,58);
+ } else {
+  CTX.textAlign='center';CTX.fillStyle='#f4e6b0';CTX.font='bold 30px monospace';
+  CTX.fillText('JOYCE',VW/2,150);CTX.fillStyle='#3de08a';CTX.font='12px monospace';
+  CTX.fillText('De Volta à Escola',VW/2,175);CTX.textAlign='left';
+ }
+ const alpha=Math.min(1,intro.t*1.2);
+ CTX.fillStyle='rgba(0,0,0,0.65)';CTX.fillRect(0,VH-80,VW,70);
+ CTX.globalAlpha=alpha;CTX.fillStyle='#f0f0f0';CTX.font='11px monospace';CTX.textAlign='center';
+ CTX.fillText(sc.txt,VW/2,VH-52);
+ CTX.fillStyle='#9a9ab0';CTX.font='9px monospace';
+ CTX.fillText(sc.sub,VW/2,VH-34);CTX.textAlign='left';CTX.globalAlpha=1;
+ CTX.fillStyle='#6a6a80';CTX.font='7px monospace';
+ CTX.fillText('[Espaço] '+Math.min(4,intro.idx+1)+'/4',VW-80,VH-12);
+}
+/* =====================================================================
+   AULA (atividade em tela cheia, iniciada opcionalmente na sala)
+   ===================================================================== */
+function renderClass(){
+ CTX.fillStyle='#2e2a3e';CTX.fillRect(0,0,VW,VH);
+ // quadro
+ CTX.fillStyle='#2e4a3a';CTX.fillRect(120,40,400,110);
+ CTX.strokeStyle='#8a6a4a';CTX.lineWidth=4;CTX.strokeRect(120,40,400,110);CTX.lineWidth=1;
+ CTX.fillStyle='#f0f0e0';CTX.font='12px monospace';
+ CTX.fillText(state.currentSubject||'Aula',150,70);
+ CTX.font='10px monospace';CTX.fillStyle='#c9e0c9';
+ const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
+ const prof=NPCS.find(n=>n.id===(wd[state.classIdx]||wd[0])[2]);
+ CTX.fillText('Prof.: '+(prof?prof.name:'—'),150,92);
+ CTX.fillText('[Enter] fazer atividade   [Esc] sair da aula',150,120);
+ // chão
+ CTX.fillStyle='#6b5a4a';CTX.fillRect(0,240,VW,120);
+ // Joyce na mesa
+ CTX.drawImage(FRAMES.sit,290,190,50,80);
+ CTX.fillStyle='rgba(0,0,0,0.3)';CTX.fillRect(240,262,160,10);
+ // HUD
+ renderHUD();
+ CTX.fillStyle='rgba(15,15,25,0.8)';CTX.fillRect(4,60,230,26);
+ CTX.fillStyle='#f0f0f0';CTX.font='9px monospace';
+ CTX.fillText('Aula de '+state.currentSubject+' — atividade opcional',10,76);
+}
+
+/* =====================================================================
+   RENDER DE MINIGAMES / ARCADE / FINAL
+   ===================================================================== */
+function renderMinigame(){
+ CTX.fillStyle='#1a1a2e';CTX.fillRect(0,0,VW,VH);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 12px monospace';
+ const names={math:'Desafio Matemático',words:'Organize as Letras',memory:'Memória dos Sentidos',
+  code:'Desafio de Programação',paint:'Pixel Art Livre',quiz:'Quiz Relâmpago',sports:'Precisão Esportiva',science:'Experimento'};
+ CTX.fillText(names[mg.kind]||'Atividade',VW/2-80,26);
+ CTX.fillStyle='#8a8aa0';CTX.font='8px monospace';
+ CTX.fillText('Pontos: '+mg.score,VW/2-30,42);
+ if(mg.kind==='quiz'||mg.kind==='science'){
+  const item=QUIZ[mg.idx%QUIZ.length];
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  wrapText(item.q+' ('+item.subj+')',100,80,VW-200,14);
+  item.a.forEach((a,i)=>{
+   const y=130+i*34;
+   CTX.fillStyle='#2e2e4e';CTX.fillRect(140,y,360,24);
+   CTX.strokeStyle='#5a5a8a';CTX.strokeRect(140.5,y+.5,360,24);
+   CTX.fillStyle='#e8d8b0';CTX.fillText((i+1)+'. '+a,150,y+15);});
+ } else if(mg.kind==='math'){
+  CTX.fillStyle='#f0f0f0';CTX.font='16px monospace';
+  const qs=['7 × 8 = ?','9 × 6 = ?','12 + 15 = ?'];
+  CTX.fillText(qs[mg.idx%3],VW/2-40,110);
+  CTX.fillStyle='#2e2e4e';CTX.fillRect(VW/2-60,130,120,26);
+  CTX.strokeStyle='#f4e6b0';CTX.strokeRect(VW/2-59.5,130.5,120,26);
+  CTX.fillStyle='#3de08a';CTX.fillText(mg.answer||'_',VW/2-20,148);
+  CTX.fillStyle='#8a8aa0';CTX.font='8px monospace';
+  CTX.fillText('Digite o número e Enter ('+(mg.idx+1)+'/3)',VW/2-80,175);
+ } else if(mg.kind==='words'){
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  CTX.fillText('Organize as letras para formar a palavra:',100,80);
+  CTX.font='20px monospace';
+  mg.order.forEach((li,i)=>{const x=VW/2-(mg.order.length*36)/2+i*36;
+   CTX.fillStyle='#2e2e4e';CTX.fillRect(x,120,30,34);
+   CTX.fillStyle='#f4e6b0';CTX.fillText(mg.words[li],x+8,144);});
+  CTX.font='8px monospace';CTX.fillStyle='#8a8aa0';
+  CTX.fillText('[Espaço] conferir · [Enter] embaralhar de novo',140,180);
+ } else if(mg.kind==='memory'){
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  CTX.fillText('Memorize a sequência e repita com as SETAS!',130,70);
+  const colors=['#e35d6a','#7ec4e8','#f4c542','#3de08a'];
+  const dirs=['↑','←','↓','→'];
+  for(let i=0;i<4;i++){const x=VW/2-100+i*55;
+   CTX.fillStyle=colors[i];CTX.fillRect(x,120,44,44);
+   CTX.fillStyle='#1a1a2e';CTX.font='18px monospace';
+   CTX.fillText(dirs[i],x+16,148);}
+  if(mg.memShow>0){CTX.fillStyle='#f4e6b0';CTX.font='14px monospace';
+   const cur=mg.memSeq.slice(0,Math.max(1,Math.floor((1.6-mg.memShow)/0.2)));
+   CTX.fillText(cur.map(i=>dirs[i]).join(' '),VW/2-40,200);}
+  else{CTX.fillStyle='#8a8aa0';CTX.font='9px monospace';
+   CTX.fillText('Sua vez! ('+mg.memIn+'/'+mg.memSeq.length+')',VW/2-50,200);}
+ } else if(mg.kind==='code'){
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  CTX.fillText('Robô precisa chegar ao objetivo. Escolha o código certo:',60,80);
+  const qs=['Andar 3 quadros para frente','Repetir "pular" 4 vezes','Se houver parede, desviar'];
+  const ops=[['repeat(3) { frente() }','frente(); frente();','frente(3x) sempre'],
+   ['pular(); pular(); pular(); pular();','repeat(4) { pular() }','para(cada){pular()}'],
+   ['se(parede){ desviar() }','desviar(); sempre;','tudo(parede,desviar)']];
+  const i=mg.idx%3;
+  CTX.fillStyle='#f4e6b0';CTX.fillText('Tarefa: '+qs[i],80,105);
+  ops[i].forEach((o,k)=>{const y=130+k*34;
+   CTX.fillStyle='#0e2e1e';CTX.fillRect(140,y,360,24);
+   CTX.strokeStyle='#3de08a';CTX.strokeRect(140.5,y+.5,360,24);
+   CTX.fillStyle='#3de08a';CTX.font='9px monospace';CTX.fillText((k+1)+'. '+o,150,y+15);});
+ } else if(mg.kind==='paint'){
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  CTX.fillText('Pixel Art: pinte 12+ células (setas movem, células acendem)',70,60);
+  const cs=18;
+  for(let i=0;i<64;i++){const x=VW/2-144+(i%8)*cs,y=80+Math.floor(i/8)*cs;
+   CTX.fillStyle=mg.grid&&mg.grid[i]?['#e35d6a','#f4c542','#3de08a','#7ec4e8','#e88ac2'][i%5]:'#26263e';
+   CTX.fillRect(x,y,cs-2,cs-2);
+   if(mg.cursor===i){CTX.strokeStyle='#fff';CTX.strokeRect(x+.5,y+.5,cs-3,cs-3);}}
+ } else if(mg.kind==='sports'){
+  CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
+  CTX.fillText('Acerte no centro! [Espaço] quando a barra estiver na zona verde',60,80);
+  CTX.fillStyle='#2e2e4e';CTX.fillRect(120,120,400,26);
+  CTX.fillStyle='#3de08a';CTX.fillRect(VW/2-30,120,60,26);
+  const bx=120+mg.bar*200;
+  CTX.fillStyle='#f4e6b0';CTX.fillRect(bx-3,114,6,38);
+ }
+ // HUD por cima
+ renderHUD();
+}
+function renderArcade(){
+ CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
+ CTX.fillStyle='#1e1e30';CTX.fillRect(40,40,VW-80,VH-80);
+ CTX.fillStyle='#3de08a';CTX.font='bold 10px monospace';
+ CTX.fillText('POLYRUMBLE  ·  PLACAR '+arcade.score+'  ·  VIDAS '+arcade.lives,60,60);
+ if(!arcade.over){
+  // tijolos
+  arcade.bricks.forEach(b=>{if(!b.alive)return;
+   CTX.fillStyle=['#e35d6a','#f4c542','#7ec4e8','#3de08a'][Math.floor(b.y/18)%4];
+   CTX.fillRect(b.x,b.y,44,12);});
+  // bola e raquete
+  CTX.fillStyle='#f4e6b0';CTX.fillRect(arcade.bx-4,arcade.by-4,8,8);
+  CTX.fillStyle='#7ec4e8';CTX.fillRect(arcade.px,332,arcade.w,8);
+ } else {
+  CTX.fillStyle='#f4e6b0';CTX.font='bold 14px monospace';
+  CTX.fillText('FIM DE JOGO — '+arcade.score+' pontos',VW/2-110,180);
+  CTX.font='9px monospace';
+  CTX.fillText('[Espaço] sair do fliperama',VW/2-70,210);
+ }
+ renderHUD();
+}
+function renderEnding(){
+ CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
+ const isSecret=state.finalCho==='secret';
+ const eName=isSecret?SECRET_END.name:(ENDINGS[state.finalCho]?ENDINGS[state.finalCho].name:'Uma Jornada Inesperada');
+ // pôr do sol
+ const gr=CTX.createLinearGradient(0,0,0,VH);
+ gr.addColorStop(0,isSecret?'#2b2b67':'#2b3a67');gr.addColorStop(0.7,'#e88a5a');gr.addColorStop(1,'#e8b56a');
+ CTX.fillStyle=gr;CTX.fillRect(0,0,VW,VH);
+ CTX.fillStyle='#f4e6b0';CTX.beginPath();CTX.arc(VW/2,180,40,0,7);CTX.fill();
+ CTX.drawImage(FRAMES.wave,VW/2-25,200,50,72);
+ CTX.textAlign='center';
+ CTX.fillStyle='#1e1633';CTX.font='bold 18px monospace';
+ CTX.fillText('FIM — '+eName,VW/2,60);
+ CTX.fillStyle='#fff';CTX.font='9px monospace';
+ const stats=['Dias vividos: '+state.day,'Conhecimento: '+Math.floor(state.know),
+  'Sociabilidade: '+Math.floor(state.soc),'Criatividade: '+Math.floor(state.creat),
+  'Reputação: '+Math.floor(state.rep),'Amigos próximos: '+NPCS.filter(n=>getRel(n.id)>=30).length,
+  'Colecionáveis: '+state.collect+'/5'];
+ stats.forEach((s,i)=>CTX.fillText(s,VW/2,90+i*13));
+ CTX.fillStyle='#3de08a';CTX.font='bold 10px monospace';
+ CTX.fillText('Finais desbloqueados: '+state.unlockedEnds.length+'/7',VW/2,215);
+ CTX.fillStyle='rgba(255,255,255,0.7)';CTX.font='8px monospace';
+ CTX.fillText('Jogue de novo e faça escolhas diferentes para ver outros finais...',VW/2,240);
+ CTX.fillText('[Enter] voltar ao título',VW/2,VH-20);
+ CTX.textAlign='left';
+}
+
+/* =====================================================================
+   TELAS SECUNDÁRIAS: pausa, configurações, créditos, placas
+   ===================================================================== */
+const pauseMenu={sel:0};
+const PAUSE_ITEMS=['Continuar','Celular','Mapa','Diário de Missões','Salvar','Configurações','Menu Principal'];
+function renderPause(){
+ CTX.fillStyle='rgba(5,5,12,0.85)';CTX.fillRect(0,0,VW,VH);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 16px monospace';CTX.textAlign='center';
+ CTX.fillText('PAUSA',VW/2,50);CTX.textAlign='left';
+ PAUSE_ITEMS.forEach((it,i)=>{
+  const y=90+i*24,sel=pauseMenu.sel===i;
+  if(sel){CTX.fillStyle='rgba(60,50,100,0.9)';CTX.fillRect(VW/2-90,y-13,180,19);
+   CTX.fillStyle='#f4e6b0';CTX.fillText('▶',VW/2-80,y);}
+  CTX.fillStyle=sel?'#fff':'#a0a0b8';CTX.font=(sel?'bold ':'')+'11px monospace';
+  CTX.textAlign='center';CTX.fillText(it,VW/2,y);CTX.textAlign='left';});
+}
+const settings={music:0.5,sfx:0.7,sel:0};
+function renderSettings(){
+ CTX.fillStyle='rgba(5,5,12,0.9)';CTX.fillRect(0,0,VW,VH);
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 14px monospace';CTX.textAlign='center';
+ CTX.fillText('CONFIGURAÇÕES',VW/2,50);CTX.textAlign='left';
+ const rows=[['Volume da música',settings.music],['Volume dos efeitos',settings.sfx]];
+ rows.forEach((r,i)=>{
+  const y=100+i*40,sel=settings.sel===i;
+  CTX.fillStyle=sel?'#fff':'#a0a0b8';CTX.font=(sel?'bold ':'')+'11px monospace';
+  CTX.fillText(r[0],140,y);
+  CTX.fillStyle='#2e2e4e';CTX.fillRect(140,y+8,300,12);
+  CTX.fillStyle='#3de08a';CTX.fillRect(140,y+8,300*r[1],12);
+  if(sel)CTX.fillText('◀ ▶',460,y+18);});
+ CTX.fillStyle='#8a8aa0';CTX.font='8px monospace';
+ CTX.fillText('↑↓ escolher · ←→ ajustar · Esc voltar',140,VH-40);
+}
+function renderCredits(){
+ CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
+ CTX.textAlign='center';
+ CTX.fillStyle='#f4e6b0';CTX.font='bold 16px monospace';CTX.fillText('JOYCE — De Volta à Escola',VW/2,60);
+ CTX.fillStyle='#a0a0b8';CTX.font='9px monospace';
+ const lines=['Um jogo independente em pixel art','','Direção, arte e código:','Equipe JOYCE (vertical slice v1.0.0)','',
+  'Personagem Joyce:','criada a partir da arte original da protagonista','',
+  'Sprites, tilesets e retratos:','gerados proceduralmente em pixel art','',
+  'Trilha sonora e efeitos:','sintetizados em tempo real via WebAudio','',
+  'Inspirações: Stardew Valley · Undertale · Eastward','Pokémon · Omori','',
+  'Obrigado por jogar! <3'];
+ lines.forEach((l,i)=>CTX.fillText(l,VW/2,90+i*14));
+ CTX.textAlign='left';
+ CTX.fillStyle='#6a6a80';CTX.font='7px monospace';CTX.textAlign='center';
+ CTX.fillText('[Esc] voltar',VW/2,VH-16);CTX.textAlign='left';
+}
+let signPopup=null;
+function showSign(s){signPopup={txt:s.txt,t:3};}
+function renderSignPopup(){
+ if(!signPopup)return;
+ signPopup.t-=0.016;if(signPopup.t<=0){signPopup=null;return;}
+ const w=CTX.measureText(signPopup.txt).width+30;
+ CTX.fillStyle='rgba(20,20,35,0.9)';CTX.fillRect(VW/2-w/2,60,w,30);
+ CTX.strokeStyle='#e8d8b0';CTX.strokeRect(VW/2-w/2+.5,60.5,w,30);
+ CTX.fillStyle='#f0f0f0';CTX.font='9px monospace';
+ CTX.fillText(signPopup.txt,VW/2-w/2+12,78);
+}
+function renderToast(){
+ // mensagens empilhadas (pushMsg) — mostramos a última 4s
+ if(!state.toast)return;
+ state.toast.t-=0.016;if(state.toast.t<=0){state.toast=null;return;}
+ const w=Math.min(400,CTX.measureText(state.toast.txt).width+24);
+ CTX.fillStyle='rgba(20,25,40,0.92)';CTX.fillRect(VW/2-w/2,VH-56,w,22);
+ CTX.strokeStyle='#3de08a';CTX.strokeRect(VW/2-w/2+.5,VH-55.5,w,22);
+ CTX.fillStyle='#c9f0d9';CTX.font='8px monospace';
+ CTX.fillText(state.toast.txt,VW/2-w/2+10,VH-42);
+}
+
+/* =====================================================================
+   LOOP PRINCIPAL + INPUT DISPATCH
+   ===================================================================== */
+function pushToast(txt){state.toast={txt,t:4};}
+const _oldPush=pushMsg;pushMsg=function(from,text){
+ if(text===undefined){ // chamado como toast único
+  pushToast(from);_oldPush('Aviso',from);return;}
+ _oldPush(from,text);pushToast((from!=='Aviso'?'['+from+'] ':'')+text);
+};
+function newGame(){
+ for(const k in QUESTS){QUESTS[k].done=false;QUESTS[k].state=0;}
+ for(const k in REL)delete REL[k];
+ Object.assign(state,{time:7*60,day:1,weekday:1,weather:'sol',energy:100,happy:70,
+  money:15,know:10,soc:10,creat:10,rep:20,flags:{},msgs:[],collect:0,unlockedEnds:[],
+  inventory:[{id:'caderno',n:1},{id:'lanche',n:1}]});
+ buildAllMaps();spawnNPCs();
+ switchMap('externa',19*32,5*32);
+ state.scene='intro';intro.idx=0;intro.t=0;
+ audio.play('day');
+ QUESTS.primeiro_dia.state=1;
+}
+function continueGame(){
+ if(!loadGame()){pushToast('Nenhum save encontrado!');return;}
+ buildAllMaps();spawnNPCs();
+ if(state.flags.sala_antiga_aberta&&MAPS.andar2.doorAntiga){
+  MAPS.andar2.g[MAPS.andar2.doorAntiga.y][MAPS.andar2.doorAntiga.x]='x';}
+ const mid=(typeof state.map==='string')?state.map:'externa';
+ const pos=state.lastPos||{x:19*32,y:5*32};
+ switchMap(MAPS[mid]?mid:'externa',pos.x,pos.y);
+ state.scene='walk';audio.play('day');
+ pushToast('Jogo carregado! Dia '+state.day);
+}
+function dispatchTitle(){
+ if(J('ArrowUp')){title.sel=(title.sel+MENU_ITEMS.length-1)%MENU_ITEMS.length;audio.sfxKind('blip');}
+ if(J('ArrowDown')){title.sel=(title.sel+1)%MENU_ITEMS.length;audio.sfxKind('blip');}
+ if(J('Enter')){
+  audio.sfxKind('ok');
+  const it=MENU_ITEMS[title.sel];
+  if(it==='Novo Jogo')newGame();
+  else if(it==='Continuar')continueGame();
+  else if(it==='Configurações')state.scene='settings';
+  else if(it==='Créditos')state.scene='credits';
+ }
+}
+function dispatchIntro(){
+ if(J(' ')||J('Enter')){intro.idx++;intro.t=0;audio.sfxKind('blip');
+  if(intro.idx>=INTRO.length){state.scene='walk';state.seenIntro=true;
+   pushToast('Fale com a Dona Ceça na recepção!');QUESTS.primeiro_dia.state=1;}}
+}
+function dispatchWalk(){
+ if(J('e')||J('E'))doInteract();
+ if(J('i')||J('I')){state.scene='inv';invUI.sel=0;}
+ if(J('p')||J('P')){state.scene='phone';state.phoneApp=null;state.phoneSel=0;audio.sfxKind('blip');}
+ if(J('j')||J('J'))state.scene='journal';
+ if(J('m')||J('M'))state.scene='map';
+ if(J('Escape')){state.scene='pause';pauseMenu.sel=0;}
+}
+function dispatchDialog(){
+ if(state.scene==='choice'){
+  const n=dlg.after?dlg.after.length:0;
+  if(J('ArrowUp')||J('w')){dlg.choiceSel=((dlg.choiceSel||0)+n-1)%n;audio.sfxKind('blip');}
+  if(J('ArrowDown')||J('s')){dlg.choiceSel=((dlg.choiceSel||0)+1)%n;audio.sfxKind('blip');}
+  for(let i=0;i<n;i++)if(J(String(i+1))){chooseOption(i);return;}
+  if(J(' ')||J('Enter')){chooseOption(dlg.choiceSel||0);}
+  return;}
+ if(J(' ')||J('Enter')){
+  const last=dlg.idx>=dlg.lines.length-1;
+  if(last&&dlg.after){state.scene='choice';dlg.choiceSel=0;audio.sfxKind('blip');}
+  else advanceDialogue();
+ }
+}
+function dispatchPhone(){
+ if(J('Escape')||J('p')||J('P')){if(state.phoneApp)state.phoneApp=null;else state.scene='walk';return;}
+ if(J('x')||J('X')){state.phoneApp=null;return;}
+ if(state.phoneApp)return;
+ const apps=PHONE_APPS.length;
+ if(J('ArrowRight'))state.phoneSel=(state.phoneSel||0)+1;
+ if(J('ArrowLeft'))state.phoneSel=(state.phoneSel||0)+apps-1;
+ if(J('ArrowDown'))state.phoneSel=(state.phoneSel||0)+3;
+ if(J('ArrowUp'))state.phoneSel=(state.phoneSel||0)+apps-3;
+ state.phoneSel=((state.phoneSel||0))%apps;
+ if(J(' ')||J('Enter')){state.phoneApp=PHONE_APPS[state.phoneSel];audio.sfxKind('blip');}
+}
+function dispatchPause(){
+ if(J('ArrowUp')){pauseMenu.sel=(pauseMenu.sel+PAUSE_ITEMS.length-1)%PAUSE_ITEMS.length;audio.sfxKind('blip');}
+ if(J('ArrowDown')){pauseMenu.sel=(pauseMenu.sel+1)%PAUSE_ITEMS.length;audio.sfxKind('blip');}
+ if(J('Escape'))state.scene='walk';
+ if(J('Enter')){
+  const it=PAUSE_ITEMS[pauseMenu.sel];audio.sfxKind('ok');
+  if(it==='Continuar')state.scene='walk';
+  else if(it==='Celular'){state.scene='phone';state.phoneApp=null;}
+  else if(it==='Mapa')state.scene='map';
+  else if(it==='Diário de Missões')state.scene='journal';
+  else if(it==='Salvar'){saveGame();pushToast('Jogo salvo!');}
+  else if(it==='Configurações'){state.scene='settings';state.settingsFrom='pause';}
+  else if(it==='Menu Principal'){saveGame();state.scene='title';title.sel=0;}
+ }
+}
+function dispatchSettings(){
+ if(J('Escape')){state.scene=state.settingsFrom==='pause'?'pause':(audio.track==='title'?'title':'walk');audio.setVol();}
+ if(J('ArrowUp'))settings.sel=(settings.sel+1)%2;
+ if(J('ArrowDown'))settings.sel=(settings.sel+1)%2;
+ if(J('ArrowLeft')){if(settings.sel===0)settings.music=clamp(settings.music-0.1,0,1);else settings.sfx=clamp(settings.sfx-0.1,0,1);}
+ if(J('ArrowRight')){if(settings.sel===0)settings.music=clamp(settings.music+0.1,0,1);else settings.sfx=clamp(settings.sfx+0.1,0,1);}
+ audio.music=settings.music;audio.sfxVol=settings.sfx;audio.setVol();
+}
+function dispatchArcade(){if(J('Escape')){arcade.over=true;endArcade();}}
+function dispatchEndday(){if(J('Enter')){state.scene='walk';}}
+function update(dt){
+ audio.update();
+ switch(state.scene){
+  case 'title':dispatchTitle();break;
+  case 'intro':dispatchIntro();break;
+  case 'walk':updateJoyce(dt);dispatchWalk();updateNPCs(dt);timeTick(dt);break;
+  case 'dialog':case 'choice':dispatchDialog();break;
+  case 'phone':dispatchPhone();break;
+  case 'journal':if(J('j')||J('J')||J('Escape'))state.scene='walk';break;
+  case 'inv':dispatchInv();break;
+  case 'map':if(J('m')||J('M')||J('Escape'))state.scene='walk';break;
+  case 'pause':dispatchPause();break;
+  case 'settings':dispatchSettings();break;
+  case 'credits':if(J('Escape')||J('Enter'))state.scene='title';break;
+  case 'arcade':dispatchArcade();updateArcade(dt);break;
+  case 'minigame':updateMinigame(dt);if(J('Escape'))endMinigame();break;
+  case 'aula':
+   if(J('Enter')){state.sceneWas='aula';startClassMinigame();}
+   if(J('Escape')){state.scene='walk';pushToast('Você saiu da aula.');}
+   timeTick(dt);break;
+  case 'sit':timeTick(dt);break;
+  case 'endday':dispatchEndday();break;
+  case 'ending':if(J('Enter')){state.scene='title';title.sel=0;}break;
+ }
+ updateCamera(dt);
+ updateQuestChecks();
+ clearJust();
+}
+function render(){
+ switch(state.scene){
+  case 'title':renderTitle();break;
+  case 'intro':renderIntro();break;
+  case 'settings':renderSettings();break;
+  case 'credits':renderCredits();break;
+  case 'aula':renderClass();break;
+  case 'minigame':renderMinigame();break;
+  case 'arcade':renderArcade();break;
+  case 'ending':renderEnding();break;
+  case 'phone':renderMap();renderHUD();renderPhone();break;
+  case 'journal':renderMap();renderHUD();renderJournal();break;
+  case 'inv':renderMap();renderHUD();renderInventory();break;
+  case 'map':renderMap();renderHUD();renderBigMap();break;
+  case 'pause':renderMap();renderHUD();renderPause();break;
+  case 'endday':
+   CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
+   CTX.textAlign='center';CTX.fillStyle='#f4e6b0';CTX.font='bold 16px monospace';
+   CTX.fillText('Fim do dia '+state.day,VW/2,160);
+   CTX.font='10px monospace';CTX.fillStyle='#a0a0b8';
+   CTX.fillText('Energia: '+Math.floor(state.energy)+' · Ânimo: '+Math.floor(state.happy),VW/2,190);
+   CTX.fillText('[Enter] dormir',VW/2,220);CTX.textAlign='left';break;
+  default:
+   renderMap();renderHUD();renderDialogue();renderChoices();renderSignPopup();renderToast();
+ }
+}
+let lastT=0;
+function loop(t){
+ try{
+  const dt=Math.min(0.05,(t-lastT)/1000||0.016);lastT=t;
+  update(dt);render();
+ }catch(e){window.__fatal(e);return;}
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* Inicialização segura */
+buildAllMaps();
+spawnNPCs();
+state.map=MAPS.externa;
+state.phoneSel=0;
+state.transition=0;
+state.scene='title';
+audio.play('title');
+</script>
+</body>
+</html>
