@@ -2,15 +2,45 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>JOYCE — De Volta à Escola</title>
 <style>
-  html,body{margin:0;padding:0;background:#0b0b12;height:100%;overflow:hidden}
+  html,body{margin:0;padding:0;background:#0b0b12;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
   body{display:flex;align-items:center;justify-content:center}
-  canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#000}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#000;
+    width:min(100vw,calc(100dvh * 16 / 9));height:auto}
+  /* ===== controles mobile (joystick) ===== */
+  #touchUI{display:none;position:fixed;inset:0;pointer-events:none;z-index:50;
+    font-family:monospace;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  #touchUI.on{display:block}
+  #joyBase{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));
+    width:min(30vw,120px);height:min(30vw,120px);border-radius:50%;
+    background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.22);
+    pointer-events:auto;touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;
+    background:rgba(244,230,176,.45);border:2px solid rgba(255,255,255,.5);transform:translate(-50%,-50%)}
+  .tbtn{pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;
+    background:rgba(18,18,32,.6);border:2px solid rgba(255,255,255,.3);color:#f4e6b0;
+    font-weight:bold;border-radius:50%;cursor:pointer}
+  .tbtn:active{background:rgba(90,80,140,.75)}
+  .tbtn.hold{background:rgba(61,224,138,.5);border-color:#3de08a}
+  #btnRun{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom) + min(30vw,120px) + 10px);
+    width:46px;height:46px;font-size:15px}
+  #btnE{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(175px + env(safe-area-inset-bottom));
+    width:66px;height:66px;font-size:22px}
+  #pad{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(90px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:repeat(3,44px);gap:6px}
+  #pad .tbtn{width:44px;height:44px;font-size:15px;border-radius:12px}
 </style>
 </head>
 <body>
 <canvas id="cv" width="640" height="360"></canvas>
+<div id="touchUI">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div id="btnRun" class="tbtn" title="correr">»</div>
+  <div id="btnE" class="tbtn">E</div>
+  <div id="pad"></div>
+</div>
 <script>
 /* bloqueio 1: exibe qualquer erro na tela, mesmo que o script principal falhe no parse */
 window.__fatal=function(e){
@@ -56,10 +86,94 @@ addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
   if(!keys[k])justK[k]=true; keys[k]=true; state.keyAny=true;
 });
-addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
+addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(!touch.active||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))keys[k]=false;});
 const AXIS=()=>({x:(keys['ArrowRight']||keys['d']?1:0)-(keys['ArrowLeft']||keys['a']?1:0),
                  y:(keys['ArrowDown']||keys['s']?1:0)-(keys['ArrowUp']||keys['w']?1:0)});
 const J=k=>!!justK[k]; const clearJust=()=>{for(const k in justK)delete justK[k];state.keyAny=false;};
+
+/* ---------- controles touch (joystick virtual) ----------
+   Injetam nos mesmos canais keys/justK do teclado — nada da lógica do jogo muda. */
+const touch={active:false,ox:0,oy:0,dx:0,dy:0,padKeys:{},padJust:{}};
+function touchSynth(){
+ // eixo do joystick mapeado para as teclas de seta
+ if(touch.active){
+  const TH=0.28;
+  touchSet('ArrowRight',touch.dx> TH); touchSet('ArrowLeft', touch.dx<-TH);
+  touchSet('ArrowDown', touch.dy> TH); touchSet('ArrowUp',   touch.dy<-TH);
+ }else{['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].forEach(k=>touchSet(k,false));}
+}
+function touchSet(k,v){
+ if(v&&!keys[k]){justK[k]=true;state.keyAny=true;}
+ keys[k]=v;
+}
+(function initTouch(){
+ const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+ if(!isTouch)return;
+ const ui=document.getElementById('touchUI');ui.classList.add('on');
+ const base=document.getElementById('joyBase'),knob=document.getElementById('joyKnob');
+ let jid=null;
+ const setKnob=(dx,dy)=>{knob.style.transform=`translate(calc(-50% + ${dx*34}px),calc(-50% + ${dy*34}px))`;};
+ function joyStart(e){
+  for(const t of e.changedTouches){if(jid===null){jid=t.identifier;
+   const r=base.getBoundingClientRect();
+   touch.ox=r.left+r.width/2;touch.oy=r.top+r.height/2;
+   touch.active=true;audio.init();}}
+  e.preventDefault();
+ }
+ function joyMove(e){
+  for(const t of e.changedTouches)if(t.identifier===jid){
+   const r=base.getBoundingClientRect(),rad=r.width/2;
+   let dx=(t.clientX-touch.ox)/rad,dy=(t.clientY-touch.oy)/rad;
+   const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
+   touch.dx=dx;touch.dy=dy;setKnob(dx,dy);}
+  e.preventDefault();
+ }
+ function joyEnd(e){
+  for(const t of e.changedTouches)if(t.identifier===jid){
+   jid=null;touch.active=false;touch.dx=0;touch.dy=0;setKnob(0,0);}
+  e.preventDefault();
+ }
+ base.addEventListener('touchstart',joyStart,{passive:false});
+ addEventListener('touchmove',joyMove,{passive:false});
+ addEventListener('touchend',joyEnd,{passive:false});
+ addEventListener('touchcancel',joyEnd,{passive:false});
+
+ // botão correr (segurar)
+ const run=document.getElementById('btnRun');
+ const runSet=v=>{keys['Shift']=v;if(v)state.keyAny=true;run.classList.toggle('hold',v);};
+ run.addEventListener('touchstart',e=>{audio.init();runSet(true);e.preventDefault();},{passive:false});
+ run.addEventListener('touchend',e=>{runSet(false);e.preventDefault();},{passive:false});
+
+ // botão de interação/confirmar (E)
+ const btnE=document.getElementById('btnE');
+ btnE.addEventListener('touchstart',e=>{
+  audio.init();
+  const s=state.scene;
+  if(s==='walk'){justK['e']=true;state.keyAny=true;}
+  else if(s==='dialog'||s==='choice'||s==='intro'||s==='endday'||s==='ending'||s==='aula'){
+   justK[' ']=true;state.keyAny=true;}
+  else if(s==='pause'||s==='title'||s==='settings'||s==='credits'){
+   justK['Enter']=true;state.keyAny=true;}
+  else if(s==='phone'||s==='journal'||s==='inv'||s==='map'||s==='minigame'||s==='arcade'){
+   justK[' ']=true;state.keyAny=true;}
+  btnE.classList.add('hold');e.preventDefault();},{passive:false});
+ btnE.addEventListener('touchend',e=>{btnE.classList.remove('hold');e.preventDefault();},{passive:false});
+
+ // teclado virtual (P celular · I mochila · J diário · M mapa · Esc voltar)
+ const PAD=[['P','P'],['I','I'],['J','J'],['M','M'],['Esc','Esc']];
+ const pad=document.getElementById('pad');
+ PAD.forEach(([k,label])=>{
+  const b=document.createElement('div');b.className='tbtn';b.textContent=label;
+  b.addEventListener('touchstart',e=>{audio.init();
+   justK[k]=true;state.keyAny=true;b.classList.add('hold');
+   if(k==='Esc'&&state.scene!=='walk'){justK['Escape']=true;}
+   e.preventDefault();},{passive:false});
+  b.addEventListener('touchend',e=>{b.classList.remove('hold');
+   if(k==='Esc')justK['Escape']=true;e.preventDefault();},{passive:false});
+  pad.appendChild(b);
+ });
+})();
 
 /* ---------- áudio (sintetizado, sem arquivos externos) ---------- */
 const audio={ctx:null,mGain:null,sGain:null,on:false,music:0.5,sfx:0.7,track:null,nextT:0,step:0,
@@ -2223,6 +2337,7 @@ function dispatchArcade(){if(J('Escape')){arcade.over=true;endArcade();}}
 function dispatchEndday(){if(J('Enter')){state.scene='walk';}}
 function update(dt){
  audio.update();
+ touchSynth();
  switch(state.scene){
   case 'title':dispatchTitle();break;
   case 'intro':dispatchIntro();break;
@@ -2236,9 +2351,9 @@ function update(dt){
   case 'settings':dispatchSettings();break;
   case 'credits':if(J('Escape')||J('Enter'))state.scene='title';break;
   case 'arcade':dispatchArcade();updateArcade(dt);break;
-  case 'minigame':updateMinigame(dt);if(J('Escape'))endMinigame();break;
+  case 'minigame':updateMinigame(dt);if(J('Escape')){endMinigame();}break;
   case 'aula':
-   if(J('Enter')){state.sceneWas='aula';startClassMinigame();}
+   if(J(' ')||J('Enter')){state.sceneWas='aula';startClassMinigame();}
    if(J('Escape')){state.scene='walk';pushToast('Você saiu da aula.');}
    timeTick(dt);break;
   case 'sit':timeTick(dt);break;
