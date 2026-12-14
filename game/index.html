@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>JOYCE — De Volta à Escola</title>
+<meta name="description" content="Aventura escolar em pixel art: exploração, amizades, missões e o mistério da sala antiga. Jogável offline no navegador, sem dependências.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%232e1c13'/%3E%3Ctext x='3' y='13' font-size='12' fill='%23f4e6b0' font-family='monospace' font-weight='bold'%3EJ%3C/text%3E%3C/svg%3E">
 <style>
   html,body{margin:0;padding:0;background:#0b0b12;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
   body{display:flex;align-items:center;justify-content:center}
@@ -66,6 +68,7 @@ window.addEventListener('error',function(e){window.__fatal(e);});
    Jogo completo em um único arquivo HTML: motor, sprites, mapas, IA,
    diálogos, missões, minigames, celular, save e finais.
    ===================================================================== */
+const VERSION='2.0.0';
 const CV = document.getElementById('cv'), CTX = CV.getContext('2d');
 CTX.imageSmoothingEnabled = false;
 const VW = 640, VH = 360, TILE = 32;
@@ -572,8 +575,7 @@ function tilePainter(ch,g,px,py,seedv){
    default:g.fillStyle='#69b04b';g.fillRect(px,py,32,32);
   }
 }
-const SOLID=new Set(['W','R','T','K','F','h','s','v','A','M','P','B','U','r','b','f','w','L','G','D','u','X','O','k']);
-const SOLID_IN=new Set(['W','s','l','v','A','M','P','B','d','U','r','O']);
+const SOLID=new Set(['W','R','T','K','F','h','s','v','A','M','P','B','U','r','b','f','w','L','G','D','u','X','O','C']);
 /* =====================================================================
    MUNDO — área externa + escola (3 andares), gerados proceduralmente
    ===================================================================== */
@@ -700,7 +702,7 @@ function buildAndar2(){
   for(let j=4;j<=8;j++){m.g[j][26]='x';m.g[j][27]='x';} // interior em madeira velha
   m.g[3][26]='W';m.g[3][27]='W';
   m.g[4][27]='O';            // estante empoeirada com segredos
-  m.g[9][26]='x';            // entrada sul (se destrancada, dá para passar)
+  m.g[9][26]='X';            // porta trancada (vira 'x' ao destrancar com a chave)
   m.doorAntiga={x:26,y:9};   // guardamos a posição para destrancar depois
   // escada de volta
   m.g[13][3]='S';m.g[14][3]='S';
@@ -824,7 +826,7 @@ function getRel(id){return REL[id]||0;}
 function saveGame(){
  try{
   const qs={};for(const k in QUESTS)qs[k]={done:QUESTS[k].done,state:QUESTS[k].state};
-  store.set(SAVE_KEY,JSON.stringify({
+  store.set(SAVE_KEY,JSON.stringify({version:2,
    time:state.time,day:state.day,weekday:state.weekday,weather:state.weather,
    energy:state.energy,happy:state.happy,money:state.money,know:state.know,
    soc:state.soc,creat:state.creat,rep:state.rep,trust:state.trust,flags:state.flags,
@@ -833,14 +835,33 @@ function saveGame(){
    lastPos:{x:joyce.x,y:joyce.y}}));}catch(e){}
 }
 function loadGame(){
- try{const d=JSON.parse(store.get(SAVE_KEY));if(!d)return false;
-  Object.assign(state,{time:d.time,day:d.day,weekday:d.weekday,weather:d.weather,
-   energy:d.energy,happy:d.happy,money:d.money,know:d.know,soc:d.soc,creat:d.creat,
-   rep:d.rep});state.trust=d.trust||{};state.flags=d.flags||{};
-  if(d.quests)for(const k in d.quests){if(QUESTS[k]){QUESTS[k].done=d.quests[k].done;QUESTS[k].state=d.quests[k].state;}}
-  state.inventory=d.inventory||[];state.msgs=d.msgs||[];state.unlockedEnds=d.unlockedEnds||[];
-  state.collect=d.collect||0;state.seenIntro=d.seenIntro||false;
-  for(const k in (d.rel||{}))REL[k]=d.rel[k];
+ try{const d=JSON.parse(store.get(SAVE_KEY));if(!d||typeof d!=='object')return false;
+  const num=(v,def,lo,hi)=>{v=+v;return Number.isFinite(v)?clamp(v,lo,hi):def;};
+  Object.assign(state,{
+   time:num(d.time,7*60,0,24*60),day:Math.round(num(d.day,1,1,5)),
+   weekday:Math.round(num(d.weekday,1,1,5)),
+   weather:['sol','nuvem','chuva'].includes(d.weather)?d.weather:'sol',
+   energy:num(d.energy,100,0,100),happy:num(d.happy,70,0,100),
+   money:num(d.money,15,0,99999),know:num(d.know,10,0,100),
+   soc:num(d.soc,10,0,100),creat:num(d.creat,10,0,100),rep:num(d.rep,20,0,100)});
+  state.trust=(d.trust&&typeof d.trust==='object')?d.trust:{};
+  state.flags=(d.flags&&typeof d.flags==='object')?d.flags:{};
+  if(d.quests)for(const k in d.quests){if(QUESTS[k]&&d.quests[k]){
+   QUESTS[k].done=!!d.quests[k].done;
+   QUESTS[k].state=Math.round(num(d.quests[k].state,0,0,QUESTS[k].steps.length));}}
+  state.inventory=Array.isArray(d.inventory)
+   ?d.inventory.filter(i=>i&&ITEMS[i.id]&&+i.n>0).map(i=>({id:i.id,n:Math.round(+i.n)})):[];
+  state.msgs=Array.isArray(d.msgs)?d.msgs.filter(m=>m&&typeof m.text==='string'):[];
+  state.unlockedEnds=Array.isArray(d.unlockedEnds)?d.unlockedEnds.filter(e=>typeof e==='string'):[];
+  state.collect=Math.round(num(d.collect,0,0,99));state.seenIntro=!!d.seenIntro;
+  for(const k in REL)delete REL[k];
+  if(d.rel&&typeof d.rel==='object')for(const k in d.rel){
+   const id=k==='théo'?'theo':k; // migração do id acentuado (v1)
+   REL[id]=num(d.rel[k],0,0,100);}
+  state.savedMap=(typeof d.map==='string'&&MAPS[d.map])?d.map:'externa';
+  const lp=d.lastPos;
+  state.savedPos=(lp&&Number.isFinite(+lp.x)&&Number.isFinite(+lp.y))
+   ?{x:+lp.x,y:+lp.y}:null;
   return true;}catch(e){return false;}
 }
 
@@ -884,7 +905,7 @@ const NPCS=[
    {desc:'Tem medo de falar em público. Faz entradas épicas no jogo.'}),
  NPC('sofia','Sofia','aluna','populares','#c9605a','#e8b58a','#e8c85a','#c8a83f','#e8e8e8',4,
    {desc:'Agita a escola. Cabelo rosa, opinião própria.'}),
- NPC('théo','Théo','aluno','misteriosos','#23222d','#c98e5c','#3a4a6b','#2e3a52','#23222d',2,
+ NPC('theo','Théo','aluno','misteriosos','#23222d','#c98e5c','#3a4a6b','#2e3a52','#23222d',2,
    {desc:'Sempre com fones no ouvido. Onde fica? Ninguém sabe.'}),
  NPC('otavio','Prof. Otávio','professor','docentes','#8a8a8a','#e8b58a','#4a6a8a','#3a5670','#3a3a44',2,
    {desc:'Matemática com paixão por grafite no quadro.'}),
@@ -1083,7 +1104,7 @@ function removeItem(id,n){const inv=state.inventory.find(i=>i.id===id);if(!inv)r
 /* =====================================================================
    ENTIDADES — Joyce, NPCs
    ===================================================================== */
-const joyce={x:19*32+16,y:6*32+16,dir:'f',moving:false,running:false,anim:0,
+const joyce={x:19*32+16,y:6*32+16,dir:'d',moving:false,running:false,anim:0,
  sx:0,sy:0,frame:0,animT:0};
 let camX=0,camY=0;
 const npcInstances=[];
@@ -1128,8 +1149,19 @@ function updateNPCs(dt){
   const targetMap=npcTargetFor(inst);
   if(inst.map!==targetMap){ // teleporta entre mapas fora da tela
    inst.map=targetMap;
-   const s=npcSlot(targetMap,inst.def);
-   inst.x=s[0]*32+16;inst.y=s[1]*32+16;inst.tx=inst.x;inst.ty=inst.y;
+   const base=npcSlot(targetMap,inst.def);
+   let placed=null;
+   outer:
+   for(let r=0;r<4&&!placed;r++)
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+     const gx=base[0]+dx,gy=base[1]+dy;
+     if(solidAt(MAPS[targetMap],gx,gy))continue;
+     const px=gx*32+16,py=gy*32+16;
+     if(npcInstances.some(o=>o!==inst&&o.map===targetMap&&Math.abs(o.x-px)<20&&Math.abs(o.y-py)<20))continue;
+     placed=[px,py];break outer;
+    }
+   if(!placed)placed=[base[0]*32+16,base[1]*32+16];
+   inst.x=placed[0];inst.y=placed[1];inst.tx=inst.x;inst.ty=inst.y;
   }
   // pequenos passeios dentro do mapa
   inst.waitT-=dt;
@@ -1181,14 +1213,18 @@ function updateJoyce(dt){
   joyce.dir=Math.abs(ax.x)>=Math.abs(ax.y)?(ax.x>0?'r':ax.x<0?'l':joyce.dir):(ax.y>0?'d':'b');
   joyce.animT+=dt*(joyce.running?1.5:1);
   joyce.frame=Math.floor(joyce.animT*7)%2;
-  if(Math.floor(joyce.animT*7)%8===0)audio.sfxKind('step');
+  const stepN=Math.floor(joyce.animT*7);if(stepN!==joyce.lastStep){joyce.lastStep=stepN;if(stepN%2===0)audio.sfxKind('step');}
  }else joyce.frame=0;
 }
 
 /* ---------- câmera ---------- */
+function camTarget(){
+ const mw=state.map.w*32,mh=state.map.h*32;
+ return{x:mw<=VW?(mw-VW)/2:clamp(joyce.x-VW/2,0,mw-VW),
+        y:mh<=VH?(mh-VH)/2:clamp(joyce.y-VH/2,0,mh-VH)};
+}
 function updateCamera(dt){
- const tx=clamp(joyce.x-VW/2,0,state.map.w*32-VW);
- const ty=clamp(joyce.y-VH/2,0,state.map.h*32-VH);
+ const t=camTarget(),tx=t.x,ty=t.y;
  camX=lerp(camX,tx,1-Math.pow(0.001,dt));
  camY=lerp(camY,ty,1-Math.pow(0.001,dt));
 }
@@ -1205,11 +1241,12 @@ function interactTarget(){
  // porta?
  for(const d of m.doors){
   if(fx>=d.x&&fx<d.x+d.w&&fy>=d.y&&fy<d.y+d.h)return{type:'door',d};}
- // sinal/placa?
- for(const s of m.signs){if(Math.hypot(s.x+16-fx,s.y+16-fy)<40)return{type:'sign',s};}
- // tiles especiais
+ // tiles especiais têm prioridade sobre placas (lousa/mural ficam sob placas)
  const tx=Math.floor(fx/32),ty=Math.floor(fy/32);
  const ch=(m.g[ty]&&m.g[ty][tx])||'g';
+ if('MAOsbufKvxX'.includes(ch))return{type:'tile',ch,tx,ty};
+ // sinal/placa?
+ for(const s of m.signs){if(Math.hypot(s.x+16-fx,s.y+16-fy)<40)return{type:'sign',s};}
  return{type:'tile',ch,tx,ty};
 }
 function doInteract(){
@@ -1228,8 +1265,7 @@ function useDoor(d){
 function switchMap(id,tx,ty){
  state.map=MAPS[id];
  joyce.x=tx+16;joyce.y=ty+16;
- camX=clamp(joyce.x-VW/2,0,Math.max(0,state.map.w*32-VW));
- camY=clamp(joyce.y-VH/2,0,Math.max(0,state.map.h*32-VH));
+ const t=camTarget();camX=t.x;camY=t.y;
  state.transition=0.4;
  audio.play(mapMusic(id));
 }
@@ -1258,18 +1294,23 @@ function startDialogue(inst){
 }
 function dlgEffect(eff){
  if(!eff)return;
+ const ATTRS={Energia:'energy',Sociabilidade:'soc',Creatividade:'creat',
+  Criatividade:'creat',Conhecimento:'know',Reputação:'rep',Ânimo:'happy'};
  eff.split('|').forEach(part=>{
   if(part.startsWith('compra:')){const[id,val]=part.slice(7).split(',');
    if(state.money>=+val){state.money-=+val;addItem(id,1);audio.sfxKind('coin');pushMsg('Dona Bia','Obrigada! Volte sempre!');}
    else{pushMsg('Dona Bia','Fica pra próxima, moça...');}
    return;}
   if(part.startsWith('flag:')){state.flags[part.slice(5)]=true;return;}
-  const m=part.match(/^([+-]\d+)/);
+  const named=part.match(/^([A-Za-zÀ-ÿ]+)([+-]\d+)$/);
+  if(named){
+   if(named[1]==='rel'){addRel(dlg.npc.def.id,+named[2]);return;}
+   const attr=ATTRS[named[1]];
+   if(attr){state[attr]=clamp(state[attr]+ +named[2],0,100);return;}
+  }
+  const m=part.match(/^([+-]\d+)$/);
   if(m){addRel(dlg.npc.def.id,+m[1]);
-   if(part.includes('Sociabilidade'))state.soc=clamp(state.soc+ +m[1],0,100);
-   if(part.includes('Creatividade'))state.creat=clamp(state.creat+ +m[1],0,100);
-   if(part.includes('Conhecimento'))state.know=clamp(state.know+ +m[1],0,100);
-   state.happy=clamp(state.happy+ (m[1][0]==='+'?2:-2),0,100);}
+   state.happy=clamp(state.happy+(m[1][0]==='+'?2:-2),0,100);}
  });
 }
 function advanceDialogue(){
@@ -1330,12 +1371,7 @@ function interactTile(ch,tx,ty){
    addItem('livro',1);pushMsg('Você achou "Cartas de 1994"!');
    questProgress('biblioteca',2);
   } else pushMsg('Estante cheia de livros... nada de especial por aqui.');
- } else if(ch==='M'){ // mural (externa)
-  if(!state.flags.leu_bilhete){state.flags.leu_bilhete=true;addItem('bilhete',1);
-   questProgress('bilhete',1);
-   pushMsg('Bilhete antigo: "Quem ler isto, responda. Procure a sala que ninguém usa. — 1994"');}
-  else pushMsg('O bilhete continua lá. Ninguém o tira.');
- } else if(ch==='B'){ // lousa — entrar na aula
+ } else if(ch==='M'&&state.map.id!=='externa'){ // lousa da sala
   const subjByRoom={sala1a:['Matemática','História','Química'],sala1b:['Português','Geografia','Redação'],
    labinfo:['Informática','Física'],labciencias:['Ciências','Biologia'],salaartes:['Artes'],salamusica:['Música']};
   const list=subjByRoom[state.map.id];
@@ -1346,6 +1382,11 @@ function interactTile(ch,tx,ty){
    state.flags.estudou_hoje=true;state.know=clamp(state.know+3,0,100);
    pushMsg('Você revisou a matéria no quadro. +3 conhecimento.');}
   else pushMsg('A lousa está limpa.');
+ } else if(ch==='M'){ // mural (externa)
+  if(!state.flags.leu_bilhete){state.flags.leu_bilhete=true;addItem('bilhete',1);
+   questProgress('bilhete',1);
+   pushMsg('Bilhete antigo: "Quem ler isto, responda. Procure a sala que ninguém usa. — 1994"');}
+  else pushMsg('O bilhete continua lá. Ninguém o tira.');
  } else if(ch==='b'){ // banco
   sitOnBench();
  } else if(ch==='u'){ // carteira
@@ -1388,22 +1429,27 @@ function startArcade(){
 }
 function updateArcade(dt){
  if(arcade.over){if(J(' ')||J('Enter')){endArcade();}return;}
- const ax=AXIS();
- arcade.px=clamp(arcade.px+ax.x*6,0,VW-arcade.w);
- arcade.bx+=arcade.bvx;arcade.by+=arcade.bvy;
- if(arcade.bx<6||arcade.bx>VW-6)arcade.bvx*=-1;
- if(arcade.by<60)arcade.bvy*=-1;
+ const ax=AXIS(),f=dt*60; // velocidades calibradas p/ 60fps
+ arcade.px=clamp(arcade.px+ax.x*360*dt,0,VW-arcade.w);
+ arcade.bx+=arcade.bvx*f;arcade.by+=arcade.bvy*f;
+ if(arcade.bx<6){arcade.bx=6;arcade.bvx=Math.abs(arcade.bvx);}
+ if(arcade.bx>VW-6){arcade.bx=VW-6;arcade.bvx=-Math.abs(arcade.bvx);}
+ if(arcade.by<60){arcade.by=60;arcade.bvy=Math.abs(arcade.bvy);}
  // tijolos coloridos
  if(!arcade.bricks){arcade.bricks=[];for(let r=0;r<4;r++)for(let c=0;c<10;c++)
    arcade.bricks.push({x:40+c*56,y:70+r*18,alive:true});}
- arcade.bricks.forEach(b=>{if(b.alive&&arcade.bx>b.x-6&&arcade.bx<b.x+50&&arcade.by>b.y-6&&arcade.by<b.y+14){
-   b.alive=false;arcade.bvy*=-1;arcade.score+=1250;audio.sfxKind('coin');}});
+ for(const b of arcade.bricks){
+  if(b.alive&&arcade.bx>b.x-6&&arcade.bx<b.x+50&&arcade.by>b.y-6&&arcade.by<b.y+14){
+   b.alive=false;arcade.score+=1250;audio.sfxKind('coin');
+   arcade.bvy=arcade.by<b.y+4?-Math.abs(arcade.bvy):Math.abs(arcade.bvy);
+   break;}}
  // raquete
- if(arcade.by>330&&arcade.by<345&&arcade.bx>arcade.px-6&&arcade.bx<arcade.px+arcade.w+6){
-  arcade.bvy=-Math.abs(arcade.bvy);arcade.bvx=(arcade.bx-(arcade.px+arcade.w/2))/12;}
+ if(arcade.bvy>0&&arcade.by>330&&arcade.by<348&&arcade.bx>arcade.px-6&&arcade.bx<arcade.px+arcade.w+6){
+  arcade.bvy=-Math.abs(arcade.bvy);arcade.bvx=clamp((arcade.bx-(arcade.px+arcade.w/2))/12,-4,4);}
  if(arcade.by>VH+10){arcade.lives--;audio.sfxKind('bad');
   if(arcade.lives<=0){arcade.over=true;}
   else{arcade.bx=320;arcade.by=250;arcade.bvy=-2.8;arcade.bvx=2.4*(Math.random()<0.5?1:-1);}}
+ if(arcade.bricks.every(b=>!b.alive)){arcade.bricks=null;arcade.bvy*=1.15;arcade.bvx*=1.15;}
  if(arcade.score>=30000&&!QUESTS.fliperama.done){questProgress('fliperama',2);}
 }
 function endArcade(){
@@ -1421,10 +1467,11 @@ let mg=null;
 function startMinigame(kind){
  mg={kind,idx:0,score:0,tries:0,done:false,order:null,t:0,
   answer:'',words:WORDS_GAME[Math.floor(Math.random()*WORDS_GAME.length)].split(''),
-  guessed:[],memSeq:[],memIn:0,memShow:0};
+  guessed:[],memSeq:[],memIn:0,memShow:0,picked:[],built:''};
  if(kind==='memory'){for(let i=0;i<8;i++)mg.memSeq.push(RI(0,3));mg.memShow=1.6;}
  if(kind==='words'){mg.order=mg.words.map((w,i)=>i).sort(()=>Math.random()-0.5);}
  if(kind==='code'){mg.answer=['',''];}
+ if(state.scene!=='aula')state.sceneWas='walk';
  state.scene='minigame';audio.play('title');
 }
 function startClassMinigame(){
@@ -1473,14 +1520,19 @@ function updateMinigame(dt){
   }
  }
  else if(mg.kind==='words'){
-  if(J('Enter')){ // ordem correta fixa = ordem original; player pressiona espaço p/ embaralhar de novo
-   mg.order=mg.order.sort(()=>Math.random()-0.5);audio.sfxKind('blip');}
-  if(J(' ')){
-   // verifica se a ordem atual forma a palavra
-   const w=mg.order.map(i=>mg.words[i]).join('');
-   if(w===mg.words.join('')){mg.score+=100;audio.sfxKind('ok');endMinigame();}
-   else{audio.sfxKind('bad');mg.tries++;if(mg.tries>2)endMinigame();}
+  // pressione 1..n para escolher as letras na ordem da palavra
+  for(let i=0;i<mg.order.length;i++){
+   if(J(String(i+1))&&!mg.picked.includes(i)){
+    mg.picked.push(i);mg.built+=mg.words[mg.order[i]];audio.sfxKind('blip');
+    if(mg.built.length>=mg.words.length){
+     if(mg.built===mg.words.join('')){mg.score+=100;audio.sfxKind('ok');endMinigame();}
+     else{audio.sfxKind('bad');mg.tries++;mg.picked=[];mg.built='';
+      if(mg.tries>2)endMinigame();}
+    }
+    break;
+   }
   }
+  if(J('Backspace')&&mg.picked.length){mg.picked.pop();mg.built=mg.built.slice(0,-1);}
  }
  else if(mg.kind==='memory'){
   if(mg.memShow>0){mg.memShow-=dt;return;}
@@ -1524,9 +1576,8 @@ function timeTick(dt){
  if(state.scene==='walk'||state.scene==='sit'||state.scene==='phone'||state.scene==='map'||state.scene==='journal'||state.scene==='inv'){
   const prev=state.time;
   state.time+=dt*(state.scene==='walk'?4:1.2); // tempo passa mais rápido ao explorar
-  const hhNow=state.time/60;
   for(const [bt,label] of BELL_TIMES){
-   if(prev/60<bt&&hhNow>=bt&&lastBell!==bt){lastBell=bt;audio.sfxKind('bell');
+   if(prev<bt&&state.time>=bt&&lastBell!==bt){lastBell=bt;audio.sfxKind('bell');
     pushToast('Campainha: '+label);break;}}
   if(state.time>=15*60){endDay();}
  }
@@ -1543,34 +1594,22 @@ function periodName(){
  return 'encerramento';
 }
 function endDay(){
- state.scene='endday';
- // avalia finais
- evaluateEndings();
- if(state.day>=5){state.scene='ending';return;}
+ const finishedDay=state.day;
+ if(state.day>=5){evaluateEndings();state.scene='ending';saveGame();return;}
  state.day++;state.weekday=(state.weekday%5)+1;
  state.time=7*60;lastBell=-1;
  state.energy=clamp(state.energy+40,0,100);
  state.weather=['sol','sol','nuvem','chuva'][RI(0,3)];
  state.flags.estudou_hoje=false;
+ state.finishedDay=finishedDay;
  switchMap('externa',19*32,5*32);
+ state.scene='endday';
+ const ev=SPECIAL_EVENTS[state.day];
+ if(ev){ev.fx();pushMsg('Hoje: '+ev.name);}
  pushMsg('Novo dia! '+weekdayName()+' — clima: '+state.weather);
+ saveGame();
 }
 function weekdayName(){return ['Segunda','Terça','Quarta','Quinta','Sexta'][state.weekday-1]||'Segunda';}
-function enterClass(){
- const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
- state.classIdx=0;state.classMap=wd[0][1];state.currentSubject=wd[0][0];
- state.scene='aula';
- switchMap(state.classMap,7*32,6*32);
- pushMsg('Aula de '+state.currentSubject+' começou. Boa aula!');
-}
-function nextClass(){
- const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
- if(state.classIdx<wd.length-1){state.classIdx++;
-  state.classMap=wd[state.classIdx][1];state.currentSubject=wd[state.classIdx][0];
-  switchMap(state.classMap,7*32,6*32);
-  pushMsg('Próxima aula: '+state.currentSubject);}
- else{state.scene='walk';pushMsg('Aulas do período terminaram!');}
-}
 /* eventos especiais por dia */
 const SPECIAL_EVENTS={
  2:{name:'Dia chuvoso',fx:()=>{state.weather='chuva';}},
@@ -1621,7 +1660,8 @@ function skyTint(){
 }
 function renderMap(){
  const m=state.map;
- const x0=Math.floor(camX/32),y0=Math.floor(camY/32);
+ if(m.w*32<VW||m.h*32<VH){CTX.fillStyle='#14141f';CTX.fillRect(0,0,VW,VH);}
+ const x0=Math.max(0,Math.floor(camX/32)),y0=Math.max(0,Math.floor(camY/32));
  const x1=Math.min(m.w-1,x0+VW/32+1),y1=Math.min(m.h-1,y0+VH/32+1);
  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
   tilePainter(m.g[ty][tx],CTX,tx*32-camX|0,ty*32-camY|0,sseed(tx,ty));
@@ -1700,8 +1740,8 @@ function bar(x,y,w,h,v,color,back){
  CTX.strokeStyle='#3a3a4a';CTX.strokeRect(x+.5,y+.5,w-1,h-1);
 }
 function renderHUD(){
- CTX.fillStyle='rgba(15,15,25,0.82)';CTX.fillRect(4,4,170,46);
- CTX.strokeStyle='#4a4a6a';CTX.strokeRect(4.5,4.5,170,46);
+ CTX.fillStyle='rgba(15,15,25,0.82)';CTX.fillRect(4,4,178,56);
+ CTX.strokeStyle='#4a4a6a';CTX.strokeRect(4.5,4.5,178,56);
  CTX.fillStyle='#f4e6b0';CTX.font='bold 9px monospace';
  const hh=Math.floor(state.time/60),mm=Math.floor(state.time%60);
  CTX.fillText(weekdayName()+' '+state.day+'  '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'),10,16);
@@ -1823,7 +1863,8 @@ function renderPhone(){
    const ax=px+10+col*42,ay=py+18+row*46;
    CTX.fillStyle=['#e35d6a','#7ec4e8','#f4c542','#5b4a9e','#4fc9a8','#e8843d','#e88ac2','#8a8aa0','#3de08a'][i];
    CTX.fillRect(ax,ay,34,28);
-   CTX.fillStyle='#1a1a24';CTX.fillText(APP_NAMES[a].slice(0,9),ax+2,ay+38);});
+   if(i===(state.phoneSel||0)){CTX.strokeStyle='#f4e6b0';CTX.strokeRect(ax-1.5,ay-1.5,37,31);}
+   CTX.fillStyle='#c9c9d9';CTX.fillText(APP_NAMES[a].slice(0,9),ax,ay+38);});
  }
 }
 function ctxLines(txt,w){const words=txt.split(' ');let l=1,line='';
@@ -1889,6 +1930,7 @@ function dispatchInv(){
   if(cur.id==='lanche'){removeItem('lanche',1);state.energy=clamp(state.energy+20,0,100);pushToast('Pão de queijo delicioso! +20 energia');audio.sfxKind('ok');}
   else if(cur.id==='cafe'){removeItem('cafe',1);state.energy=clamp(state.energy+10,0,100);pushToast('Cafezinho! +10 energia');audio.sfxKind('ok');}
   else if(cur.id==='flor'){pushToast('Guarde a flor para presentear alguém numa conversa!');}
+  invUI.sel=clamp(invUI.sel,0,Math.max(0,state.inventory.length-1));
  }
 }
 /* ---------- mapa geral ---------- */
@@ -1930,7 +1972,7 @@ function renderTitle(){
  CTX.fillStyle='#4a7a3a';CTX.fillRect(0,260,VW,100);
  CTX.fillStyle='#3d6a30';for(let i=0;i<VW;i+=8)CTX.fillRect(i,260+((i/8)%3)*2,4,2);
  // Joyce parada olhando a escola, mochila
- CTX.drawImage(FRAMES.b0,304,222,40,58);
+ CTX.drawImage(FRAMES.f0,84,252,44,64);
  // pássaros
  for(let i=0;i<3;i++){const bx=(title.t*20+i*130)%(VW+40)-20;
   CTX.strokeStyle='#2b3a67';CTX.beginPath();
@@ -2059,10 +2101,15 @@ function renderMinigame(){
   CTX.fillText('Organize as letras para formar a palavra:',100,80);
   CTX.font='20px monospace';
   mg.order.forEach((li,i)=>{const x=VW/2-(mg.order.length*36)/2+i*36;
-   CTX.fillStyle='#2e2e4e';CTX.fillRect(x,120,30,34);
-   CTX.fillStyle='#f4e6b0';CTX.fillText(mg.words[li],x+8,144);});
+   const used=mg.picked&&mg.picked.includes(i);
+   CTX.fillStyle=used?'#1c2e24':'#2e2e4e';CTX.fillRect(x,120,30,34);
+   CTX.fillStyle=used?'#3de08a':'#f4e6b0';CTX.fillText(mg.words[li],x+8,144);
+   CTX.font='8px monospace';CTX.fillStyle='#8a8aa0';CTX.fillText(String(i+1),x+12,166);
+   CTX.font='20px monospace';});
+  CTX.font='14px monospace';CTX.fillStyle='#f4e6b0';
+  CTX.fillText(mg.built||'',VW/2-(mg.words.length*10),200);
   CTX.font='8px monospace';CTX.fillStyle='#8a8aa0';
-  CTX.fillText('[Espaço] conferir · [Enter] embaralhar de novo',140,180);
+  CTX.fillText('Teclas 1..'+mg.order.length+' escolhem as letras na ordem · Backspace desfaz',140,228);
  } else if(mg.kind==='memory'){
   CTX.fillStyle='#f0f0f0';CTX.font='10px monospace';
   CTX.fillText('Memorize a sequência e repita com as SETAS!',130,70);
@@ -2221,10 +2268,10 @@ function renderToast(){
  if(!state.toast)return;
  state.toast.t-=0.016;if(state.toast.t<=0){state.toast=null;return;}
  const w=Math.min(400,CTX.measureText(state.toast.txt).width+24);
- CTX.fillStyle='rgba(20,25,40,0.92)';CTX.fillRect(VW/2-w/2,VH-56,w,22);
- CTX.strokeStyle='#3de08a';CTX.strokeRect(VW/2-w/2+.5,VH-55.5,w,22);
+ CTX.fillStyle='rgba(20,25,40,0.92)';CTX.fillRect(VW/2-w/2,VH-94,w,22);
+ CTX.strokeStyle='#3de08a';CTX.strokeRect(VW/2-w/2+.5,VH-93.5,w,22);
  CTX.fillStyle='#c9f0d9';CTX.font='8px monospace';
- CTX.fillText(state.toast.txt,VW/2-w/2+10,VH-42);
+ CTX.fillText(state.toast.txt,VW/2-w/2+10,VH-80);
 }
 
 /* =====================================================================
@@ -2241,7 +2288,10 @@ function newGame(){
  for(const k in REL)delete REL[k];
  Object.assign(state,{time:7*60,day:1,weekday:1,weather:'sol',energy:100,happy:70,
   money:15,know:10,soc:10,creat:10,rep:20,flags:{},msgs:[],collect:0,unlockedEnds:[],
+  trust:{},seenIntro:false,savedMap:null,savedPos:null,finishedDay:0,sceneWas:'walk',
+  settingsFrom:null,classIdx:0,currentSubject:null,
   inventory:[{id:'caderno',n:1},{id:'lanche',n:1}]});
+ NPCS.forEach(n=>{n.met=false;});lastBell=-1;
  buildAllMaps();spawnNPCs();
  switchMap('externa',19*32,5*32);
  state.scene='intro';intro.idx=0;intro.t=0;
@@ -2253,9 +2303,11 @@ function continueGame(){
  buildAllMaps();spawnNPCs();
  if(state.flags.sala_antiga_aberta&&MAPS.andar2.doorAntiga){
   MAPS.andar2.g[MAPS.andar2.doorAntiga.y][MAPS.andar2.doorAntiga.x]='x';}
- const mid=(typeof state.map==='string')?state.map:'externa';
- const pos=state.lastPos||{x:19*32,y:5*32};
- switchMap(MAPS[mid]?mid:'externa',pos.x,pos.y);
+ const mid=state.savedMap||'externa';
+ const pos=state.savedPos||{x:19*32+16,y:5*32+16};
+ const m=MAPS[mid];
+ const px=clamp(pos.x,24,m.w*32-24),py=clamp(pos.y,24,m.h*32-24);
+ switchMap(mid,px-16,py-16);
  state.scene='walk';audio.play('day');
  pushToast('Jogo carregado! Dia '+state.day);
 }
@@ -2267,7 +2319,7 @@ function dispatchTitle(){
   const it=MENU_ITEMS[title.sel];
   if(it==='Novo Jogo')newGame();
   else if(it==='Continuar')continueGame();
-  else if(it==='Configurações')state.scene='settings';
+  else if(it==='Configurações'){state.scene='settings';state.settingsFrom='title';}
   else if(it==='Créditos')state.scene='credits';
  }
 }
@@ -2326,7 +2378,7 @@ function dispatchPause(){
  }
 }
 function dispatchSettings(){
- if(J('Escape')){state.scene=state.settingsFrom==='pause'?'pause':(audio.track==='title'?'title':'walk');audio.setVol();}
+ if(J('Escape')){state.scene=state.settingsFrom==='pause'?'pause':state.settingsFrom==='title'?'title':'walk';audio.setVol();}
  if(J('ArrowUp'))settings.sel=(settings.sel+1)%2;
  if(J('ArrowDown'))settings.sel=(settings.sel+1)%2;
  if(J('ArrowLeft')){if(settings.sel===0)settings.music=clamp(settings.music-0.1,0,1);else settings.sfx=clamp(settings.sfx-0.1,0,1);}
@@ -2382,7 +2434,7 @@ function render(){
   case 'endday':
    CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
    CTX.textAlign='center';CTX.fillStyle='#f4e6b0';CTX.font='bold 16px monospace';
-   CTX.fillText('Fim do dia '+state.day,VW/2,160);
+   CTX.fillText('Fim do dia '+(state.finishedDay||state.day),VW/2,160);
    CTX.font='10px monospace';CTX.fillStyle='#a0a0b8';
    CTX.fillText('Energia: '+Math.floor(state.energy)+' · Ânimo: '+Math.floor(state.happy),VW/2,190);
    CTX.fillText('[Enter] dormir',VW/2,220);CTX.textAlign='left';break;
