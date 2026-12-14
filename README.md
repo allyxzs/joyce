@@ -1,43 +1,96 @@
 # JOYCE — De Volta à Escola
 
-![JOYCE](assets/characters/joyce.svg)
+![versão](https://img.shields.io/badge/vers%C3%A3o-2.0.0-e8843d)
+![CI](https://github.com/allyxzs/joyce/actions/workflows/ci.yml/badge.svg)
+![testes](https://img.shields.io/badge/testes-133%20verdes-3de08a)
+![offline](https://img.shields.io/badge/offline-sem%20depend%C3%AAncias-5b4a9e)
 
-Uma aventura escolar em pixel art sobre recomeços, amizades, escolhas e os segredos que ficam escondidos nos corredores.
+![JOYCE — tela de título](docs/assets/cover.png)
 
-## Estado desta entrega
+Uma aventura escolar em pixel art sobre recomeços, amizades, escolhas e os segredos que ficam escondidos nos corredores. Joyce volta à Escola Estadual Joyce Prado e tem uma semana (segunda a sexta) para fazer amigos, ir bem nas aulas e descobrir o que a sala antiga guarda desde 1994.
 
-Esta pasta contém uma vertical slice jogável v1.0.0 executada diretamente no navegador, sem internet, dependências externas ou instalação. Ela representa o primeiro dia escolar e já inclui exploração, mapas conectados, NPCs com rotinas, diálogos com escolhas, missões, atributos, inventário, celular, aulas, minigames, clima, relógio, áudio sintetizado, salvamento local e finais condicionais.
-
-A referência visual anexada foi usada para criar uma sprite própria de Joyce em pixel art: cabelo castanho longo e volumoso, moletom branco, calça cargo escura, detalhe laranja, letra J e tênis com detalhes azuis. A imagem original não é usada como sprite de movimentação.
+![Joyce explorando o pátio](docs/assets/demo.gif)
 
 ## Como jogar
 
-Abra `game/index.html` em um navegador moderno. Clique na tela e pressione Enter para iniciar. O jogo funciona offline; o áudio é liberado na primeira interação do navegador.
+Abra `game/index.html` em um navegador moderno — funciona **offline**, sem instalação e sem dependências. Clique na tela e pressione **Enter** para iniciar (o áudio é liberado na primeira interação).
 
-Controles: WASD ou setas movem Joyce; Shift corre; E interage; Espaço avança diálogos e confirma ações; I abre a mochila; P abre o celular; J abre o diário; M abre o mapa; Esc pausa ou volta.
+| Tecla | Ação |
+|---|---|
+| WASD / setas | mover |
+| Shift | correr |
+| E | interagir (pessoas, portas, mural, lousa, armários…) |
+| Espaço / Enter | avançar diálogo e confirmar |
+| 1–9 | escolher resposta / letra do minigame |
+| I | mochila |
+| P | celular JoyPhone |
+| J | diário de missões |
+| M | mapa da escola |
+| Esc | pausa / voltar |
 
-## Conteúdo implementado
+No celular, controles touch aparecem automaticamente (joystick + botões).
 
-A escola tem pátio, portão, fachada, quadra, arquibancadas, jardim, estacionamento, recepção, salas 1A e 1B, secretaria, cantina, refeitório, biblioteca, laboratório de informática, laboratório de ciências, sala de artes, sala de música, sala dos professores e a área secreta da sala antiga.
+![Pátio da escola](docs/assets/patio.png)
 
-Há 22 personagens originais, pertencentes a grupos de estudantes estudiosos, populares, gamers, artistas, atletas, tímidos, engraçados e misteriosos, além de professores e funcionárias. Cada NPC possui sprite, retrato, personalidade, diálogo, rotina e relacionamento.
+## O que tem no jogo
 
-O primeiro ciclo narrativo inclui “O primeiro dia de aula”, “Conhecendo novos amigos”, “Um bilhete misterioso”, “O segredo da biblioteca”, “O fliperama esquecido” e “O mistério da sala desativada”.
+- **Escola explorável**: pátio, quadra, jardim, estacionamento, recepção, salas 1A/1B, secretaria, cantina, refeitório, biblioteca, laboratórios de informática e ciências, salas de artes e música, sala dos professores — e a sala antiga desativada, trancada.
+- **22 personagens** com sprite, retrato, personalidade, rotina por horário, diálogo com escolhas e relacionamento que persiste no save.
+- **6 missões**: o primeiro dia, novos amigos, o bilhete misterioso, o segredo da biblioteca, o fliperama esquecido e o mistério da sala desativada.
+- **Aulas e minigames**: matemática, organizar letras, quiz, memória, programação, pixel art, precisão esportiva e ciências — interaja com a lousa da sala para começar.
+- **Fliperama PolyRumble**: quebra-blocos jogável no 2º andar (a missão pede 30.000 pontos).
+- **Celular JoyPhone** com 9 apps, mochila com itens utilizáveis, relógio escolar com campainha, clima, eventos por dia da semana e **7 finais** (6 comuns + 1 secreto).
+- **Save automático** no fim de cada dia e manual no menu de pausa (LocalStorage), restaurando mapa e posição.
 
-Os minigames incluem matemática, organização de palavras, quiz de disciplinas, memória, programação, pixel art e precisão esportiva. O fliperama PolyRumble tem uma partida funcional de quebra-blocos.
+![Celular JoyPhone](docs/assets/celular.png)
+![Diário de missões](docs/assets/missoes.png)
+![Controles touch no celular](docs/assets/mobile.png)
+
+## Novidades da 2.0.0
+
+A 1.x tinha o interior da escola praticamente intransitável: o tile de piso dos andares estava marcado como sólido, então portas de salas, cantina, biblioteca e armários eram inalcançáveis (o 1º andar tinha só 44 tiles andáveis). A 2.0.0 corrige isso e mais:
+
+- Escola inteira alcançável, verificada por busca em largura (BFS) em todos os mapas e portas;
+- sala antiga nasce **trancada de verdade** (antes dava para entrar sem a chave);
+- câmera centraliza salas menores que a tela (antes quebrava a renderização);
+- save v2 restaura mapa/posição, saneia dados corrompidos e migra o save da 1.x;
+- efeitos de diálogo nomeados (`Creatividade+3`, `Energia-10`…) agora são aplicados;
+- lousa da sala inicia a aula (antes o mural roubava a interação);
+- campainha toca nos horários certos, eventos de cada dia acontecem, final só é avaliado na sexta;
+- minigame de palavras jogável por escolha de letras; fliperama independente de fps;
+- Théo segue a rotina (id com acento não casava com diálogos/rotina);
+- scripts Godot que a cena referenciava agora existem (`scripts/core/main.gd`, `scripts/player/player.gd`).
+
+Detalhes no [CHANGELOG](CHANGELOG.md).
 
 ## Estrutura
 
-`game/index.html` é a build jogável autocontida. `project.godot` e `scenes/` documentam a estrutura-alvo para a migração modular para Godot 4.x. `assets/characters/joyce.svg` é um recurso original de referência. `data/dialogues/intro.json` e `data/localization.csv` registram o conteúdo inicial de narrativa e localização. `CHANGELOG.md` contém o roadmap técnico.
+```
+game/index.html          # jogo completo, autocontido, offline (Canvas 2D 640×360)
+assets/characters/       # referência visual da Joyce (SVG)
+data/dialogues/          # diálogos da introdução (JSON)
+project.godot, scenes/   # estrutura-alvo Godot 4.x
+scripts/                 # esqueleto Godot (main + player)
+tests/run.mjs            # 133 testes headless (node tests/run.mjs)
+docs/                    # estrutura e roadmap
+```
 
-## Tecnologias da vertical slice
+## Testes
 
-Canvas 2D com resolução interna 640×360, renderização nearest-neighbor, JavaScript sem dependências, WebAudio sintetizado e LocalStorage protegido para salvamento offline.
+```bash
+make verify   # ou: node tests/run.mjs
+```
 
-## Roadmap honesto
+Os testes carregam o script real do jogo com stubs de DOM/Canvas e verificam alcance de mapas/portas (BFS), cadeia de missões bilhete → chave → sala antiga, efeitos de diálogo, campainha, fim do dia, save/load (inclusive corrompido) e minigames.
 
-A migração para uma implementação Godot modular com cenas `.tscn`, GDScript separado, TileMapLayer, NavigationAgent2D, exportação Linux/Windows, múltiplos slots e testes automatizados ainda não está concluída nesta vertical slice. A arquitetura documentada em `project.godot` e `scenes/` é o ponto de partida para essa etapa.
+## Limites honestos
+
+- A versão jogável completa é a do navegador. O projeto Godot é um esqueleto de migração (pátio procedural + movimento), **não** foi executado no Godot nesta entrega e não substitui o HTML.
+- NPCs trocam de mapa por teleporte fora da tela (não atravessam portas andando).
+- As salas “fachada” dos andares (interiores decorativos atrás das paredes) não são visitáveis — as salas de verdade são os mapas ligados pelas portas.
+- Colecionáveis: a galeria mostra x/5, mas só há 1 fotografia escondida por enquanto.
+- Áudio é sintetizado via WebAudio; sem trilha gravada.
 
 ## Créditos
 
-Projeto original JOYCE — De Volta à Escola. Arte procedural e código da vertical slice criados para este projeto. A personagem Joyce foi desenhada tomando a imagem anexada como referência visual oficial.
+Projeto original **JOYCE — De Volta à Escola**. Arte procedural e código criados para este projeto; a Joyce foi desenhada a partir da referência visual oficial (cabelo castanho volumoso, moletom branco, calça cargo escura, detalhe laranja, letra J e tênis com detalhes azuis).

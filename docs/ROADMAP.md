@@ -1,5 +1,9 @@
 # Roadmap — JOYCE Back To School
 
+## Concluído (v2.0.0)
+- Escola inteira alcançável (BFS em todos os mapas/portas), sala antiga trancada de verdade, câmera em salas pequenas, save v2 com mapa/posição e saneamento, efeitos de diálogo nomeados, aula pela lousa, campainha, eventos por dia, final só na sexta, minigame de palavras jogável, fliperama com dt.
+- Scripts Godot referenciados pela cena criados; testes automatizados (133) + CI.
+
 ## Concluído (vertical slice v1.0.0)
 - Motor de jogo completo em HTML/Canvas: movimento com colisão por eixo, câmera suave, y-sort, transições entre mapas, tempo de jogo, clima, salvar/carregar.
 - Sprites de Joyce em pixel art baseados na referência oficial (cabelo cacheado escuro, moletom branco, calça cargo com J e detalhe laranja, tênis com azul).
@@ -28,7 +32,7 @@
 - Easter eggs, colecionáveis e salas secretas desbloqueáveis.
 - Áudio com trilha sonora composta por faixas distintas por ambiente.
 - Exportação para Linux e Windows via Godot 4.x (projetação em project.godot).
-- Testes automatizados e otimização para computadores modestos.
+- Otimização para computadores modestos.
 
 ## Status
 A vertical slice é jogável do início ao fim (primeiro dia + fim de semana/loop de dia seguinte). A arquitetura Godot permanece documentada em project.godot e scenes/ para migração modular.

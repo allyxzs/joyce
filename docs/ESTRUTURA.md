@@ -2,7 +2,7 @@
 
 ## Entregue nesta versão (vertical slice HTML/Canvas)
 ```
-Joyce-BackToSchool-v1.0.0/
+joyce/ (v2.0.0)
 ├── game/
 │   └── index.html            # Jogo completo, autocontido, offline
 ├── assets/
@@ -11,12 +11,14 @@ Joyce-BackToSchool-v1.0.0/
 ├── data/
 │   ├── dialogues/
 │   │   └── intro.json        # Diálogos da introdução
-│   └── localization.csv      # Strings PT-BR / EN / ES
 ├── scenes/
 │   └── main.tscn             # Cena-alvo Godot (estrutura de player + mundo)
 ├── scripts/
-│   ├── core/main.gd          # Esqueleto principal Godot
-│   └── player/player.gd      # Esqueleto do jogador Godot
+│   ├── core/main.gd          # Esqueleto principal Godot (pátio procedural)
+│   └── player/player.gd      # Esqueleto do jogador Godot (movimento)
+├── tests/
+│   └── run.mjs               # 133 testes headless do jogo HTML
+├── Makefile                  # make verify
 ├── docs/
 │   ├── ROADMAP.md            # Status implementado vs planejado
 │   └── ESTRUTURA.md          # (este arquivo)
