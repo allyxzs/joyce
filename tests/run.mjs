@@ -10,11 +10,17 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1
 const code = scripts[scripts.length - 1];
 
 // ---------- stubs ----------
+const drawnTexts = [];
 function ctxStub() {
   const grad = { addColorStop() {} };
   return new Proxy({}, {
     get(t, p) {
-      if (p === 'measureText') return s => ({ width: String(s).length * 6 });
+      if (p === 'measureText') return s => {
+        const size = parseFloat((String(t.font || '10px').match(/[\d.]+/) || [10])[0]);
+        return { width: String(s).length * size * 0.6 };
+      };
+      if (p === 'fillText') return (txt, x, y) =>
+        drawnTexts.push({ txt: String(txt), x, y, font: t.font });
       if (p === 'createLinearGradient') return () => grad;
       if (p === 'canvas') return { width: 640, height: 360 };
       return typeof t[p] !== 'undefined' ? t[p] : () => {};
@@ -47,6 +53,10 @@ const expose = `;globalThis.__J={state,joyce,MAPS,QUESTS,NPCS,SCHEDULES,DLG,REL,
  evaluateEndings,hasItem,addItem,getRel,addRel,updateCamera,renderMap,startMinigame,
  updateMinigame,endMinigame,startArcade,updateArcade,questProgress,npcInstances,
  updateNPCs,keys,justK,clearJust,VERSION:(typeof VERSION!=='undefined'?VERSION:null),
+ PHOTOS,collectPhoto,settings,UI,PAL,contrastRatio,bestTextOn,skyTint,windowsLit,
+ shadowOffset,tilePainter,sseed,particles,updateParticles,particlesEnabled,
+ renderHUD,renderTitle,renderDialogue,renderSettings,dispatchDialog,dispatchSettings,
+ SETTINGS_ROWS,saveSettings,loadSettings,periodName,interactTarget,
  get camX(){return camX},get camY(){return camY},get mg(){return mg}};`;
 eval(code + expose);
 const J = globalThis.__J;
@@ -228,8 +238,212 @@ const bx0 = J.arcade.bx;
 for (let i = 0; i < 30; i++) J.updateArcade(1 / 60);
 ok(J.arcade.bx !== bx0, 'fliperama move a bola com dt');
 
+console.log('== fotografias escondidas (3.0) ==');
+J.newGame(); J.state.scene = 'walk';
+ok(J.PHOTOS.length === 5, 'existem 5 fotografias escondidas');
+ok(new Set(J.PHOTOS.map(p => p.id)).size === 5, 'ids das fotografias são únicos');
+const photoEntry = { externa: [19, 5], biblioteca: [7, 10], salaartes: [6, 8], andar2: [4, 14] };
+for (const ph of J.PHOTOS) {
+  if (ph.id === 'sala-antiga') continue; // atrás da chave, testada abaixo
+  const seen = bfs(J.MAPS[ph.map], ...photoEntry[ph.map]);
+  ok(reachableOrAdjacent(seen, ph.x, ph.y), `foto ${ph.id} alcançável por BFS em ${ph.map}`);
+}
+// sala antiga: inalcançável trancada, alcançável depois da chave
+J.buildAllMaps();
+let seenOld = bfs(J.MAPS.andar2, 4, 14);
+ok(!reachableOrAdjacent(seenOld, 27, 4) || !seenOld.has('26,8'),
+  'foto da sala antiga exige a chave');
+J.MAPS.andar2.g[J.MAPS.andar2.doorAntiga.y][J.MAPS.andar2.doorAntiga.x] = 'x';
+seenOld = bfs(J.MAPS.andar2, 4, 14);
+ok(reachableOrAdjacent(seenOld, 27, 4), 'foto da sala antiga alcançável após destrancar');
+// coleta idempotente e contador da galeria
+J.newGame(); J.state.scene = 'walk';
+ok(J.collectPhoto('jardim') === true && J.state.collect === 1, 'coletar foto soma na galeria');
+ok(J.collectPhoto('jardim') === false && J.state.collect === 1, 'coletar a mesma foto não duplica');
+ok(J.collectPhoto('inexistente') === false, 'foto inexistente é recusada');
+for (const ph of J.PHOTOS) J.collectPhoto(ph.id);
+ok(J.state.collect === 5 && J.state.photos.length === 5, 'galeria completa com 5/5');
+J.newGame();
+ok(J.state.collect === 0 && J.state.photos.length === 0, 'novo jogo zera a galeria');
+// interagir perto do brilho coleta de verdade
+J.state.scene = 'walk';
+J.switchMap('externa', 31 * 32, 5 * 32); J.joyce.dir = 'r';
+const tgt = J.interactTarget();
+ok(tgt.type === 'photo' && tgt.ph.id === 'jardim', 'alvo de interação perto do jardim é a foto');
+J.doInteract();
+ok(J.state.photos.includes('jardim'), 'E coleta a fotografia do jardim');
+
+console.log('== save v3 / migração do v2 ==');
+// save v2 realista: relacionamento, missão, posição, foto antiga
+storeData.set('joyce_bts_save_v1', JSON.stringify({
+  version: 2, time: 600, day: 3, weekday: 3, weather: 'sol', energy: 80, happy: 75,
+  money: 37, know: 30, soc: 25, creat: 20, rep: 40, trust: {}, flags: { achou_foto: true, leu_bilhete: true },
+  quests: { bilhete: { done: false, state: 2 } },
+  inventory: [{ id: 'foto', n: 1 }, { id: 'caderno', n: 1 }],
+  rel: { mina: 44, theo: 12 }, msgs: [], unlockedEnds: [], collect: 1,
+  seenIntro: true, map: 'biblioteca', lastPos: { x: 7 * 32 + 16, y: 10 * 32 + 16 },
+}));
+J.continueGame();
+ok(J.state.map.id === 'biblioteca', 'migração v2 mantém o mapa');
+ok(J.getRel('mina') === 44 && J.getRel('theo') === 12, 'migração v2 mantém relacionamentos');
+ok(J.QUESTS.bilhete.state === 2, 'migração v2 mantém missões');
+ok(J.state.photos.includes('sala-antiga') && J.state.collect === 1,
+  'migração v2 converte a foto antiga para a galeria');
+ok(J.state.money === 37 && J.state.day === 3, 'migração v2 mantém dinheiro e dia');
+J.saveGame();
+const savedV3 = JSON.parse(storeData.get('joyce_bts_save_v1'));
+ok(savedV3.version === 3, 'save novo é gravado como v3');
+ok(Array.isArray(savedV3.photos) && savedV3.photos.includes('sala-antiga'),
+  'save v3 grava as fotografias');
+ok(savedV3.settings && typeof savedV3.settings.fontScale === 'number',
+  'save v3 grava as configurações de acessibilidade');
+// save corrompido nas partes novas também é saneado
+storeData.set('joyce_bts_save_v1', JSON.stringify({
+  version: 3, photos: ['jardim', 'hackeada', 42, null], collect: 99,
+  settings: { fontScale: 7, particles: 'sim', music: 'alto' }, map: 'externa',
+}));
+J.continueGame();
+ok(J.state.photos.length === 1 && J.state.collect === 1,
+  'fotos inválidas do save são descartadas e o contador é refeito');
+ok(J.settings.fontScale === 1, 'escala de fonte inválida volta para 100%');
+ok(Number.isFinite(J.settings.music), 'volume corrompido é saneado');
+J.settings.fontScale = 1.3; J.settings.particles = false; J.saveSettings();
+J.settings.fontScale = 1; J.settings.particles = true; J.loadSettings();
+ok(J.settings.fontScale === 1.3 && J.settings.particles === false,
+  'configurações persistem na chave própria');
+J.settings.fontScale = 1; J.settings.particles = true; J.saveSettings();
+
+console.log('== luz por horário / entardecer ==');
+J.newGame(); J.state.scene = 'walk';
+J.state.time = 7 * 60 + 20;
+ok(!J.windowsLit(), 'janelas apagadas de manhã');
+const tintManha = J.skyTint();
+J.state.time = 12 * 60;
+ok(J.skyTint() === null, 'meio-dia sem tinta no pátio');
+J.state.time = 17 * 60;
+ok(J.windowsLit(), 'janelas acesas no entardecer');
+ok(J.skyTint() && J.skyTint() !== tintManha, 'tinta do entardecer difere da manhã');
+ok(J.periodName() === 'entardecer', 'período das 17h é entardecer');
+ok(J.shadowOffset() > 0, 'sombra pende para leste à tarde');
+J.state.time = 8 * 60;
+ok(J.shadowOffset() < 0, 'sombra pende para oeste de manhã');
+// o dia não termina mais às 15h: dá para viver o entardecer
+J.state.day = 1; J.state.weekday = 1; J.state.time = 15 * 60; J.state.scene = 'walk';
+for (let i = 0; i < 60; i++) J.timeTick(1 / 60);
+ok(J.state.day === 1, 'às 15h o dia continua (fim de tarde jogável)');
+J.state.time = 17.5 * 60 - 1;
+for (let i = 0; i < 120; i++) J.timeTick(1 / 60);
+ok(J.state.day === 2, 'o dia termina às 17h30');
+
+console.log('== tiles determinísticos ==');
+function recordTile(ch, seed) {
+  const calls = [];
+  const g = { fillStyle: '', strokeStyle: '',
+    fillRect: (...a) => calls.push(['r', g.fillStyle, ...a.map(v => Math.round(v))]),
+    strokeRect: (...a) => calls.push(['s', ...a.map(v => Math.round(v))]),
+    beginPath() {}, arc: (...a) => calls.push(['a', g.fillStyle, ...a.slice(0, 3).map(v => Math.round(v))]),
+    ellipse: (...a) => calls.push(['e', ...a.slice(0, 4).map(v => Math.round(v))]),
+    fill() {}, stroke() {} };
+  J.tilePainter(ch, g, 0, 0, seed);
+  return JSON.stringify(calls);
+}
+ok(recordTile('g', J.sseed(3, 4)) === recordTile('g', J.sseed(3, 4)),
+  'mesmo tile desenha igual sempre (determinístico)');
+ok(recordTile('g', J.sseed(3, 4)) !== recordTile('g', J.sseed(9, 4)),
+  'grama varia de tile para tile');
+ok(recordTile('p', J.sseed(1, 1)) !== recordTile('p', J.sseed(2, 1)),
+  'calçada varia de tile para tile');
+J.state.time = 12 * 60;
+const winDay = recordTile('w', 0.5);
+J.state.time = 17 * 60;
+ok(recordTile('w', 0.5) !== winDay, 'janela muda de desenho quando acende');
+J.state.time = 10 * 60;
+
+console.log('== partículas e reduzir movimento ==');
+J.newGame(); J.state.scene = 'walk'; J.switchMap('externa', 19 * 32, 21 * 32);
+J.settings.particles = true; J.settings.reduceMotion = false;
+J.updateParticles(0.016);
+ok(J.particles.length > 0, 'folhas caem no pátio');
+const px0 = J.particles[0].x + J.particles[0].y;
+J.updateParticles(0.5);
+ok(J.particles[0].x + J.particles[0].y !== px0, 'partículas se movem');
+J.settings.particles = false; J.updateParticles(0.016);
+ok(J.particles.length === 0 && !J.particlesEnabled(), 'desligar partículas limpa a tela');
+J.settings.particles = true; J.settings.reduceMotion = true; J.updateParticles(0.016);
+ok(J.particles.length === 0 && !J.particlesEnabled(),
+  'reduzir movimento também desliga partículas');
+J.settings.reduceMotion = false;
+
+console.log('== diálogo typewriter pulável ==');
+J.newGame(); J.state.scene = 'walk';
+const mina = J.npcInstances.find(n => n.def.id === 'mina');
+J.startDialogue(mina);
+ok((J.dlg.shown || 0) === 0, 'diálogo começa com a frase escondida');
+J.justK[' '] = true; J.dispatchDialog(); J.clearJust();
+ok(J.dlg.shown >= J.dlg.lines[0].length && J.dlg.idx === 0,
+  'primeiro Espaço completa a frase sem avançar');
+J.justK[' '] = true; J.dispatchDialog(); J.clearJust();
+ok(J.dlg.idx === 1 || J.state.scene === 'choice', 'segundo Espaço avança o diálogo');
+J.settings.reduceMotion = true;
+J.startDialogue(mina);
+drawnTexts.length = 0; J.renderDialogue();
+ok(drawnTexts.some(t => t.txt.length >= 20),
+  'com reduzir movimento a frase aparece inteira');
+J.settings.reduceMotion = false;
+
+console.log('== contraste menu/HUD/diálogo ==');
+const paper = '#fff8e7';
+ok(J.contrastRatio(J.UI.menuText, paper) >= 4.5,
+  `menu: texto no painel pautado (${J.contrastRatio(J.UI.menuText, paper).toFixed(1)}:1)`);
+ok(J.contrastRatio(J.UI.menuSelText, J.UI.menuSelBg) >= 4.5,
+  `menu: item selecionado (${J.contrastRatio(J.UI.menuSelText, J.UI.menuSelBg).toFixed(1)}:1)`);
+ok(J.contrastRatio(J.UI.hudText, paper) >= 4.5, 'HUD: texto principal legível');
+ok(J.contrastRatio(J.UI.hudMuted, paper) >= 4.5, 'HUD: texto secundário legível');
+ok(J.contrastRatio(J.UI.dlgText, paper) >= 4.5, 'diálogo: texto legível');
+let tagOk = true;
+for (const n of J.NPCS)
+  if (J.contrastRatio(J.bestTextOn(n.shirt), n.shirt) < 4.5) tagOk = false;
+ok(tagOk, 'etiqueta de nome legível para os 22 personagens');
+
+console.log('== HUD dentro da tela / fonte maior ==');
+for (const scale of [1, 1.3]) {
+  J.settings.fontScale = scale;
+  J.newGame(); J.state.scene = 'walk'; J.state.time = 17 * 60 + 5;
+  drawnTexts.length = 0; J.renderHUD();
+  const fora = drawnTexts.filter(t => {
+    const size = parseFloat((String(t.font).match(/[\d.]+/) || [10])[0]);
+    return t.x < 0 || t.x + t.txt.length * size * 0.6 > 640 || t.y > 360;
+  });
+  ok(fora.length === 0, `HUD com fonte ${Math.round(scale * 100)}% sem texto cortado`);
+  ok(drawnTexts.some(t => /interagir/.test(t.txt)), 'dica de teclas presente no HUD');
+}
+J.settings.fontScale = 1;
+
+console.log('== configurações de acessibilidade ==');
+ok(J.SETTINGS_ROWS.length === 5, 'configurações têm volume + 3 opções de acessibilidade');
+J.settings.sel = 2; J.settings.fontScale = 1;
+J.justK['ArrowRight'] = true; J.dispatchSettings(); J.clearJust();
+ok(J.settings.fontScale === 1.15, 'seta aumenta a fonte para 115%');
+J.justK['ArrowRight'] = true; J.dispatchSettings(); J.clearJust();
+J.justK['ArrowRight'] = true; J.dispatchSettings(); J.clearJust();
+ok(J.settings.fontScale === 1.3, 'fonte para no teto de 130%');
+J.settings.fontScale = 1; J.settings.sel = 0;
+
+console.log('== mobile 390px / acessibilidade do canvas ==');
+ok(/width:min\(100vw/.test(html), 'canvas nunca passa da largura da tela');
+ok(/<meta name="viewport" content="width=device-width/.test(html), 'viewport mobile presente');
+const padCols = html.match(/grid-template-columns:repeat\(3,(\d+)px\);gap:(\d+)px/);
+const padW = padCols ? 3 * +padCols[1] + 2 * +padCols[2] + 10 : 999;
+ok(padW <= 390, `grade de botões touch cabe em 390px (${padW}px)`);
+const joy = html.match(/#joyBase\{[^}]*width:min\(30vw,(\d+)px\)/);
+ok(joy && Math.min(0.30 * 390, +joy[1]) + 16 < 390, 'joystick cabe em 390px');
+ok(/aria-label="JOYCE[^"]*WASD/.test(html), 'canvas tem aria-label com instruções');
+ok(/tabindex="0"/.test(html), 'canvas é focável pelo teclado');
+ok(/canvas:focus-visible\{outline:3px solid/.test(html), 'foco visível no canvas');
+ok(!/Lia/.test(html.replace(/biblioteca/gi, '')), 'sem sprite/menção da Lia no jogo');
+
 console.log('== versão ==');
-ok(J.VERSION === '2.0.0', `VERSION exportada (${J.VERSION})`);
+ok(J.VERSION === '3.0.0', `VERSION exportada (${J.VERSION})`);
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

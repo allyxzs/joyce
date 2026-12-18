@@ -1,5 +1,9 @@
 # Roadmap — JOYCE Back To School
 
+## Concluído (v3.0.0 — A escola ganha vida)
+- Identidade caderno ao entardecer, tiles texturizados determinísticos, luz por horário com janelas acendendo, dia até 17h30, sombras de contato, partículas com reduzir movimento.
+- 5 fotografias escondidas + galeria do JoyPhone, acessibilidade (fonte 100/115/130%, foco visível, aria-label), save v3 migrando o v2, 202 testes, capturas reais e CI no repositório.
+
 ## Concluído (v2.0.0)
 - Escola inteira alcançável (BFS em todos os mapas/portas), sala antiga trancada de verdade, câmera em salas pequenas, save v2 com mapa/posição e saneamento, efeitos de diálogo nomeados, aula pela lousa, campainha, eventos por dia, final só na sexta, minigame de palavras jogável, fliperama com dt.
 - Scripts Godot referenciados pela cena criados; testes automatizados (133) + CI.
@@ -26,10 +30,10 @@
 - Expandir para todos os 20+ NPCs com retratos, missões individuais e rotinas detalhadas por andar.
 - 10 salas de aula com decoração individual e todas as disciplinas com minigame completo.
 - Eventos especiais (festa, feira de ciências, campeonato esportivo, dia chuvoso, festival de talentos, falta de energia).
-- Celular com mensagens de NPCs, notas escolares, tarefas, galeria e rede social fictícia com interação.
+- Celular com mensagens de NPCs e rede social fictícia com interação (galeria concluída na 3.0.0).
 - Sistema de atributos mais aprofundado (felicidade, confiança, dinheiro com compras).
 - Finais alternativos expandidos e condições ocultas não reveladas.
-- Easter eggs, colecionáveis e salas secretas desbloqueáveis.
+- Easter eggs e salas secretas desbloqueáveis (colecionáveis concluídos na 3.0.0: 5 fotografias).
 - Áudio com trilha sonora composta por faixas distintas por ambiente.
 - Exportação para Linux e Windows via Godot 4.x (projetação em project.godot).
 - Otimização para computadores modestos.

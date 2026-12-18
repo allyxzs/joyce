@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.0 — A escola ganha vida
+
+Identidade visual nova, **caderno de escola ao entardecer** (laranja da Joyce, azul do tênis, roxo do crepúsculo), sem mascote de outros projetos e sem UI padronizada:
+
+- **Tiles texturizados** com variação determinística por posição: grama com tufos/flores raras, calçada/piso/quadra com rejunte e desgaste, parede com rodapé e sombra, cerca e cerca viva, árvores e plantas em camadas, estantes/armários com lombadas, carros com cor variada.
+- **Luz por horário**: tinta suave conforme o relógio (manhã dourada, dia claro, fim de tarde quente, entardecer laranja → roxo), janelas e postes acendendo a partir das 16h30. O dia foi estendido de 15h para **17h30** (campainhas de fim das aulas e entardecer, alunos no pátio às 16h) para o entardecer ser jogável.
+- **Sombras de contato** em personagens e objetos, com direção conforme o sol; **partículas leves** (folhas no pátio, poeira na sala antiga/biblioteca) respeitando `prefers-reduced-motion` e com opção de desligar.
+- **Título**: menu sobre painel pautado translúcido com contraste garantido (antes "Continuar" sumia nas janelas do prédio), Joyce acenando, versão no rodapé.
+- **HUD etiqueta de caderno**: barras e atributos legíveis, contador de fotos, rastreador de missões medido pelo texto e dica de teclas sempre inteira na tela (antes cortava no canto).
+- **Diálogo**: retrato maior, nome em etiqueta na cor da roupa do personagem com texto de contraste garantido, efeito de máquina de escrever pulável (primeiro toque completa a frase). Diário, mochila, mapa, pausa, escolhas e configurações na mesma página pautada.
+- **5 fotografias escondidas** (jardim, quadra, biblioteca, sala de artes e sala antiga atrás da chave), com brilho discreto no cenário, galeria do JoyPhone com miniaturas/descrições/dicas e teste BFS de alcance de todas. Antes a galeria mostrava x/5 com só 1 foto existente.
+- **Acessibilidade**: fonte do HUD/diálogo em 100/115/130%, reduzir movimento, desligar partículas, foco visível nos menus e no canvas, `aria-label` com instruções; configurações persistem em chave própria e no save.
+- **Save v3**: migra v1/v2 sem perder relacionamento, missões, posição, dinheiro nem a fotografia antiga (vira a foto da sala antiga na galeria); dados corrompidos continuam saneados, inclusive fotos e configurações inválidas.
+- NPCs que trocam de mapa na frente da jogadora entram com fade em vez de piscar.
+- **Publicação fechada**: capturas reais novas em `docs/assets/` (título, pátio manhã/entardecer, diálogo, galeria, missões, mobile e GIF), link "Jogar agora" no topo do README e `.github/workflows/ci.yml` no repositório.
+- Suíte headless expandida de 133 para **202 verificações** (contraste menu/HUD/diálogo/etiquetas, HUD sem corte em 100/130%, mobile 390px, BFS das fotos, migração v2→v3, tiles determinísticos, luz, partículas, typewriter).
+
+Limites que continuam: Godot é só esqueleto não executado; NPCs teleportam entre mapas (com fade); salas fachada não visitáveis; áudio sintetizado; verificação mobile por captura headless + testes de layout, sem aparelho físico nesta entrega.
+
 ## 2.0.0 — A escola abre de verdade
 
 Correções (todas reproduzidas antes, com teste):

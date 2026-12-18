@@ -2,7 +2,7 @@
 
 ## Entregue nesta versão (vertical slice HTML/Canvas)
 ```
-joyce/ (v2.0.0)
+joyce/ (v3.0.0)
 ├── game/
 │   └── index.html            # Jogo completo, autocontido, offline
 ├── assets/
@@ -17,11 +17,13 @@ joyce/ (v2.0.0)
 │   ├── core/main.gd          # Esqueleto principal Godot (pátio procedural)
 │   └── player/player.gd      # Esqueleto do jogador Godot (movimento)
 ├── tests/
-│   └── run.mjs               # 133 testes headless do jogo HTML
+│   └── run.mjs               # 202 testes headless do jogo HTML
 ├── Makefile                  # make verify
 ├── docs/
 │   ├── ROADMAP.md            # Status implementado vs planejado
-│   └── ESTRUTURA.md          # (este arquivo)
+│   ├── ESTRUTURA.md          # (este arquivo)
+│   └── assets/               # Capturas reais do jogo (README)
+├── .github/workflows/ci.yml  # CI (make verify)
 ├── project.godot             # Configuração Godot 4.x (640x360, canvas_items)
 ├── LICENSE
 ├── CHANGELOG.md
