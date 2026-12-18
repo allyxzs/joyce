@@ -2594,7 +2594,7 @@ function renderArcade(){
  CTX.fillStyle='#0e0e1a';CTX.fillRect(0,0,VW,VH);
  CTX.fillStyle='#1e1e30';CTX.fillRect(40,40,VW-80,VH-80);
  CTX.fillStyle='#3de08a';CTX.font='bold 10px monospace';
- CTX.fillText('POLYRUMBLE  ·  PLACAR '+arcade.score+'  ·  VIDAS '+arcade.lives,60,60);
+ CTX.fillText('POLYRUMBLE  ·  PLACAR '+arcade.score+'  ·  VIDAS '+arcade.lives,300,60);
  if(!arcade.over){
   // tijolos
   (arcade.bricks||[]).forEach(b=>{if(!b.alive)return;
@@ -2602,7 +2602,7 @@ function renderArcade(){
    CTX.fillRect(b.x,b.y,44,12);});
   // bola e raquete
   CTX.fillStyle='#f4e6b0';CTX.fillRect(arcade.bx-4,arcade.by-4,8,8);
-  CTX.fillStyle='#7ec4e8';CTX.fillRect(arcade.px,332,arcade.w,8);
+  CTX.fillStyle='#7ec4e8';CTX.fillRect(arcade.px,324,arcade.w,8);
  } else {
   CTX.fillStyle='#f4e6b0';CTX.font='bold 14px monospace';
   CTX.fillText('FIM DE JOGO — '+arcade.score+' pontos',VW/2-110,180);
