@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.1 — Gameplay de verdade, bugs de verdade
+
+Correções encontradas jogando a 3.0.0 com teclado real em navegador headless (título, intro, pátio, diálogo, JoyPhone, aula, fliperama, fotografias, save e mobile), todas reproduzidas antes e com teste de regressão:
+
+- **Setas do teclado não moviam a Joyce**: o joystick virtual apagava as teclas de seta a cada frame mesmo sem toque na tela; só WASD andava. Agora o toque só mexe nas setas que ele mesmo ligou.
+- **Fliperama crashava ao abrir** (`Cannot read properties of null`): os tijolos nasciam `null` e o render do mesmo frame quebrava o jogo. Tijolos nascem prontos e renascem sem virar `null`.
+- **Toast longo vazava da caixa** e sobrepunha o diálogo (ex.: fotografia encontrada); agora quebra em linhas e sobe quando há diálogo. Placas idem.
+- **Aula anunciava uma matéria e cobrava outra** (lousa de Português, desafio de Matemática): o minigame segue a matéria da lousa.
+- **Nota injusta nos minigames de tarefa única**: acertar a palavra inteira valia no máximo nota 3; a nota agora é proporcional ao teto de cada minigame.
+- Suíte expandida de 202 para **210 verificações**.
+
 ## 3.0.0 — A escola ganha vida
 
 Identidade visual nova, **caderno de escola ao entardecer** (laranja da Joyce, azul do tênis, roxo do crepúsculo), sem mascote de outros projetos e sem UI padronizada:

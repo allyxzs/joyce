@@ -56,6 +56,7 @@ const expose = `;globalThis.__J={state,joyce,MAPS,QUESTS,NPCS,SCHEDULES,DLG,REL,
  PHOTOS,collectPhoto,settings,UI,PAL,contrastRatio,bestTextOn,skyTint,windowsLit,
  shadowOffset,tilePainter,sseed,particles,updateParticles,particlesEnabled,
  renderHUD,renderTitle,renderDialogue,renderSettings,dispatchDialog,dispatchSettings,
+ touch,touchSynth,renderToast,renderArcade,startClassMinigame,updateJoyce,
  SETTINGS_ROWS,saveSettings,loadSettings,periodName,interactTarget,
  get camX(){return camX},get camY(){return camY},get mg(){return mg}};`;
 eval(code + expose);
@@ -442,8 +443,45 @@ ok(/tabindex="0"/.test(html), 'canvas é focável pelo teclado');
 ok(/canvas:focus-visible\{outline:3px solid/.test(html), 'foco visível no canvas');
 ok(!/Lia/.test(html.replace(/biblioteca/gi, '')), 'sem sprite/menção da Lia no jogo');
 
+console.log('== regressões da gameplay 2026-12-18 ==');
+// setas do teclado não podem ser apagadas pelo touchSynth sem toque
+J.newGame(); J.state.scene = 'walk';
+J.switchMap('externa', 12 * 32, 20 * 32);
+J.keys['ArrowRight'] = true;
+const gx0 = J.joyce.x;
+for (let i = 0; i < 30; i++) { J.touchSynth(); J.updateJoyce(1 / 60); }
+ok(J.joyce.x > gx0 + 20, 'Joyce anda com a seta do teclado (touchSynth não apaga)');
+J.keys['ArrowRight'] = false;
+// fliperama abre sem crash: bricks existe já no primeiro render
+J.startArcade();
+ok(Array.isArray(J.arcade.bricks) && J.arcade.bricks.length === 40,
+  'fliperama nasce com 40 tijolos (sem null no render)');
+let arcadeRenderOk = true;
+try { J.renderArcade(); } catch (e) { arcadeRenderOk = false; }
+ok(arcadeRenderOk, 'render do fliperama não crasha ao abrir');
+J.arcade.bricks.forEach(b => b.alive = false);
+J.updateArcade(1 / 60);
+ok(J.arcade.bricks.every(b => b.alive), 'tijolos renascem sem virar null');
+// toast longo quebra em linhas dentro da tela
+drawnTexts.length = 0;
+J.state.scene = 'walk';
+J.state.toast = { txt: 'Fotografia encontrada (2/5): Final do interclasse. 1994: a arquibancada de pé no apito final.', t: 4 };
+J.renderToast();
+const toastLines = drawnTexts.slice();
+ok(toastLines.length >= 2, 'toast longo quebra em várias linhas');
+ok(toastLines.every(t => t.x >= 0 && t.x < 640), 'linhas do toast dentro da tela');
+J.state.toast = null;
+// matéria da aula é a anunciada na lousa
+J.newGame(); J.state.scene = 'aula'; J.state.currentSubject = 'Português';
+J.startClassMinigame();
+ok(J.state.currentSubject === 'Português' && J.mg.kind === 'words',
+  'minigame segue a matéria da lousa (Português = palavras)');
+J.endMinigame();
+J.startMinigame('words'); J.mg.score = 100; J.endMinigame();
+ok(J.state.flags.ultima_nota === 10, 'acertar a palavra inteira vale nota 10');
+
 console.log('== versão ==');
-ok(J.VERSION === '3.0.0', `VERSION exportada (${J.VERSION})`);
+ok(J.VERSION === '3.0.1', `VERSION exportada (${J.VERSION})`);
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

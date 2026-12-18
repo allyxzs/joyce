@@ -70,7 +70,7 @@ window.addEventListener('error',function(e){window.__fatal(e);});
    Jogo completo em um único arquivo HTML: motor, sprites, mapas, IA,
    diálogos, missões, minigames, celular, save e finais.
    ===================================================================== */
-const VERSION='3.0.0';
+const VERSION='3.0.1';
 const CV = document.getElementById('cv'), CTX = CV.getContext('2d');
 CTX.imageSmoothingEnabled = false;
 const VW = 640, VH = 360, TILE = 32;
@@ -140,15 +140,24 @@ const J=k=>!!justK[k]; const clearJust=()=>{for(const k in justK)delete justK[k]
    Injetam nos mesmos canais keys/justK do teclado — nada da lógica do jogo muda. */
 const touch={active:false,ox:0,oy:0,dx:0,dy:0,padKeys:{},padJust:{}};
 function touchSynth(){
- // eixo do joystick mapeado para as teclas de seta
+ // eixo do joystick mapeado para as teclas de seta.
+ // Só mexe nas setas que o próprio toque ligou: sem toque ativo,
+ // as setas do teclado físico ficam intactas (bug 3.0.0: Joyce não
+ // andava com as setas, só com WASD).
  if(touch.active){
   const TH=0.28;
   touchSet('ArrowRight',touch.dx> TH); touchSet('ArrowLeft', touch.dx<-TH);
   touchSet('ArrowDown', touch.dy> TH); touchSet('ArrowUp',   touch.dy<-TH);
- }else{['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].forEach(k=>touchSet(k,false));}
+ }else if(touch.wasActive){
+  ['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].forEach(k=>{
+   if(touch.padKeys[k])touchSet(k,false);});
+  touch.wasActive=false;
+ }
+ if(touch.active)touch.wasActive=true;
 }
 function touchSet(k,v){
  if(v&&!keys[k]){justK[k]=true;state.keyAny=true;}
+ touch.padKeys[k]=v;
  keys[k]=v;
 }
 (function initTouch(){
@@ -1718,7 +1727,8 @@ function startArcade(){
  if(!state.flags.achou_fliperama){state.flags.achou_fliperama=true;questProgress('fliperama',1);}
  arcade.on=true;arcade.over=false;arcade.score=0;arcade.lives=3;
  arcade.bx=320;arcade.by=250;arcade.bvx=2.4*(Math.random()<0.5?1:-1);arcade.bvy=-2.8;arcade.px=288;
- arcade.bricks=null;
+ arcade.bricks=[];for(let r=0;r<4;r++)for(let c=0;c<10;c++)
+  arcade.bricks.push({x:40+c*56,y:70+r*18,alive:true});
  state.scene='arcade';audio.play('title');
 }
 function updateArcade(dt){
@@ -1743,7 +1753,7 @@ function updateArcade(dt){
  if(arcade.by>VH+10){arcade.lives--;audio.sfxKind('bad');
   if(arcade.lives<=0){arcade.over=true;}
   else{arcade.bx=320;arcade.by=250;arcade.bvy=-2.8;arcade.bvx=2.4*(Math.random()<0.5?1:-1);}}
- if(arcade.bricks.every(b=>!b.alive)){arcade.bricks=null;arcade.bvy*=1.15;arcade.bvx*=1.15;}
+ if(arcade.bricks.every(b=>!b.alive)){arcade.bricks.forEach(b=>b.alive=true);arcade.bvy*=1.15;arcade.bvx*=1.15;}
  if(arcade.score>=30000&&!QUESTS.fliperama.done){questProgress('fliperama',2);}
 }
 function endArcade(){
@@ -1770,7 +1780,8 @@ function startMinigame(kind){
 }
 function startClassMinigame(){
  const wd=CLASS_SCHED[state.weekday]||CLASS_SCHED[1];
- const subj=wd[state.classIdx]||wd[0];
+ // matéria anunciada na lousa manda; grade horária é o reserva
+ const subj=state.currentSubject?[state.currentSubject]:(wd[state.classIdx]||wd[0]);
  const mapKind={'Matemática':'math','Português':'words','Ciências':'quiz','História':'quiz',
   'Geografia':'quiz','Informática':'code','Artes':'paint','Ed. Física':'sports','Música':'quiz',
   'Química':'science','Biologia':'quiz','Física':'science','Interclasse':'sports'};
@@ -1787,7 +1798,10 @@ function minigameAnswer(i){
 }
 function endMinigame(){
  if(!mg)return;
- const grade=Math.min(10,1+Math.floor(mg.score/40));
+ // nota proporcional ao teto de cada minigame (palavras/memória/
+ // pintura/esporte valem 100 no total e davam no máximo nota 3)
+ const maxScore={words:100,memory:100,paint:100,sports:100,code:300,math:300,quiz:500,science:500}[mg.kind]||300;
+ const grade=clamp(Math.round(mg.score/maxScore*10),1,10);
  state.flags.ultima_nota=grade;
  state.know=clamp(state.know+Math.floor(grade/2),0,100);
  state.happy=clamp(state.happy+(grade>=7?6:-2),0,100);
@@ -2583,7 +2597,7 @@ function renderArcade(){
  CTX.fillText('POLYRUMBLE  ·  PLACAR '+arcade.score+'  ·  VIDAS '+arcade.lives,60,60);
  if(!arcade.over){
   // tijolos
-  arcade.bricks.forEach(b=>{if(!b.alive)return;
+  (arcade.bricks||[]).forEach(b=>{if(!b.alive)return;
    CTX.fillStyle=['#e35d6a','#f4c542','#7ec4e8','#3de08a'][Math.floor(b.y/18)%4];
    CTX.fillRect(b.x,b.y,44,12);});
   // bola e raquete
@@ -2703,21 +2717,39 @@ function showSign(s){signPopup={txt:s.txt,t:3};}
 function renderSignPopup(){
  if(!signPopup)return;
  signPopup.t-=0.016;if(signPopup.t<=0){signPopup=null;return;}
- const w=CTX.measureText(signPopup.txt).width+30;
- CTX.fillStyle='rgba(20,20,35,0.9)';CTX.fillRect(VW/2-w/2,60,w,30);
- CTX.strokeStyle='#e8d8b0';CTX.strokeRect(VW/2-w/2+.5,60.5,w,30);
- CTX.fillStyle='#f0f0f0';CTX.font='9px monospace';
- CTX.fillText(signPopup.txt,VW/2-w/2+12,78);
+ CTX.font='9px monospace';
+ const maxW=Math.min(460,VW-24);
+ const words=String(signPopup.txt).split(' ');const lines=[];let line='';
+ for(const wd of words){const t=line?line+' '+wd:wd;
+  if(CTX.measureText(t).width>maxW-24&&line){lines.push(line);line=wd;}else line=t;}
+ if(line)lines.push(line);
+ const w=Math.max(...lines.map(l=>CTX.measureText(l).width))+30;
+ const h=lines.length*12+18;
+ CTX.fillStyle='rgba(20,20,35,0.9)';CTX.fillRect(VW/2-w/2,60,w,h);
+ CTX.strokeStyle='#e8d8b0';CTX.strokeRect(VW/2-w/2+.5,60.5,w,h);
+ CTX.fillStyle='#f0f0f0';
+ lines.forEach((l,i)=>CTX.fillText(l,VW/2-w/2+12,78+i*12));
 }
 function renderToast(){
- // mensagens empilhadas (pushMsg) — mostramos a última 4s
+ // mensagens empilhadas (pushMsg) — mostramos a última 4s.
+ // Texto longo quebra em linhas dentro da caixa (antes vazava da
+ // caixa de 400px e sobrepunha o diálogo).
  if(!state.toast)return;
  state.toast.t-=0.016;if(state.toast.t<=0){state.toast=null;return;}
- const w=Math.min(400,CTX.measureText(state.toast.txt).width+24);
- CTX.fillStyle='rgba(20,25,40,0.92)';CTX.fillRect(VW/2-w/2,VH-94,w,22);
- CTX.strokeStyle='#3de08a';CTX.strokeRect(VW/2-w/2+.5,VH-93.5,w,22);
- CTX.fillStyle='#c9f0d9';CTX.font='8px monospace';
- CTX.fillText(state.toast.txt,VW/2-w/2+10,VH-80);
+ CTX.font='8px monospace';
+ const maxW=Math.min(440,VW-24);
+ const words=String(state.toast.txt).split(' ');const lines=[];let line='';
+ for(const wd of words){const t=line?line+' '+wd:wd;
+  if(CTX.measureText(t).width>maxW-20&&line){lines.push(line);line=wd;}else line=t;}
+ if(line)lines.push(line);
+ const w=Math.max(...lines.map(l=>CTX.measureText(l).width))+24;
+ const h=lines.length*11+11;
+ const base=(state.scene==='dialog'||state.scene==='choice')?VH-118:VH-72;
+ const y=base-h;
+ CTX.fillStyle='rgba(20,25,40,0.92)';CTX.fillRect(VW/2-w/2,y,w,h);
+ CTX.strokeStyle='#3de08a';CTX.strokeRect(VW/2-w/2+.5,y+.5,w,h);
+ CTX.fillStyle='#c9f0d9';
+ lines.forEach((l,i)=>CTX.fillText(l,VW/2-w/2+10,y+15+i*11));
 }
 
 /* =====================================================================
