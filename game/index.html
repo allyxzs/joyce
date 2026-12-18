@@ -70,7 +70,7 @@ window.addEventListener('error',function(e){window.__fatal(e);});
    Jogo completo em um único arquivo HTML: motor, sprites, mapas, IA,
    diálogos, missões, minigames, celular, save e finais.
    ===================================================================== */
-const VERSION='3.0.1';
+const VERSION='3.0.2';
 const CV = document.getElementById('cv'), CTX = CV.getContext('2d');
 CTX.imageSmoothingEnabled = false;
 const VW = 640, VH = 360, TILE = 32;
@@ -886,10 +886,10 @@ function buildAndar1(){
   rect(m,17,24,3,1,'U');rect(m,24,24,3,1,'U');
   // salas de aula 1A e 1B (norte)
   rect(m,3,2,10,8,'W');rect(m,4,3,8,6,'q');
-  m.g[10][7]='d';m.g[10][8]='d';
+  m.g[10][7]='D';m.g[10][8]='D';
   m.doors.push({x:7*32,y:10*32,w:2*32,h:32,to:'sala1a',tx:7*32,ty:8*32,label:'Sala 1A'});
   rect(m,14,2,10,8,'W');rect(m,15,3,8,6,'q');
-  m.g[10][18]='d';m.g[10][19]='d';
+  m.g[10][18]='D';m.g[10][19]='D';
   m.doors.push({x:18*32,y:10*32,w:2*32,h:32,to:'sala1b',tx:7*32,ty:8*32,label:'Sala 1B'});
   // secretaria e diretoria (norte direita) — interior aberto com vão de entrada
   rect(m,31,2,12,8,'W');rect(m,32,3,10,6,'d');
@@ -923,28 +923,28 @@ function buildAndar2(){
   rect(m,3,2,12,8,'W');rect(m,4,3,10,6,'d');
   for(let i=5;i<13;i+=2)m.g[4][i]='O';for(let i=5;i<13;i+=2)m.g[8][i]='O';
   rect(m,5,5,8,1,'U');rect(m,5,7,8,1,'U');
-  m.g[10][8]='d';
+  m.g[10][8]='D';
   m.doors.push({x:8*32,y:10*32,w:32,h:32,to:'biblioteca',tx:7*32,ty:11*32,label:'Biblioteca'});
   // lab informática
   rect(m,17,2,9,8,'W');rect(m,18,3,7,6,'l');
   for(let i=19;i<25;i+=2){m.g[4][i]='v';m.g[7][i]='v';}
-  m.g[10][21]='d';
+  m.g[10][21]='D';
   m.doors.push({x:21*32,y:10*32,w:32,h:32,to:'labinfo',tx:6*32,ty:8*32,label:'Lab. Informática'});
   // lab ciências
   rect(m,28,2,14,8,'W');rect(m,29,3,12,6,'q');
-  m.g[10][34]='d';
+  m.g[10][34]='D';
   m.doors.push({x:34*32,y:10*32,w:32,h:32,to:'labciencias',tx:6*32,ty:8*32,label:'Lab. Ciências'});
   // sala de artes
   rect(m,3,21,10,8,'W');rect(m,4,22,8,6,'q');
-  m.g[21][7]='d';
+  m.g[21][7]='D';
   m.doors.push({x:7*32,y:21*32,w:32,h:32,to:'salaartes',tx:6*32,ty:9*32,label:'Sala de Artes'});
   // sala de música
   rect(m,15,21,9,8,'W');rect(m,16,22,7,6,'t');
-  m.g[21][19]='d';
+  m.g[21][19]='D';
   m.doors.push({x:19*32,y:21*32,w:32,h:32,to:'salamusica',tx:5*32,ty:9*32,label:'Sala de Música'});
   // sala dos professores
   rect(m,31,21,11,8,'W');rect(m,32,22,9,6,'t');
-  m.g[21][36]='d';
+  m.g[21][36]='D';
   m.doors.push({x:36*32,y:21*32,w:32,h:32,to:'professores',tx:6*32,ty:9*32,label:'Sala dos Professores'});
   // sala antiga desativada (coluna lacrada entre os laboratórios) — secreta
   rect(m,26,2,2,8,'W');
@@ -988,7 +988,7 @@ function buildCantina(){
   rect(m,1,1,11,10,'t');
   rect(m,1,1,11,2,'s');
   m.g[3][3]='U';m.g[3][6]='U';m.g[3][9]='U';
-  m.doors.push({x:6*32,y:11*32,w:32,h:32,to:'andar1',tx:8*32,ty:22*32,label:'Voltar'});
+  m.doors.push({x:6*32,y:11*32,w:32,h:32,to:'andar1',tx:8*32,ty:20*32,label:'Voltar'});
   m.signs.push({x:6*32,y:3*32,txt:'Cantina da Dona Bia — lanches e cafesinhos'});
   return m;
 }
@@ -996,7 +996,7 @@ function buildRefeitorio(){
   const m=makeMap('refeitorio',15,11,'W');m.name='Refeitório';
   rect(m,1,1,13,9,'t');
   for(let r=0;r<2;r++)for(let c=0;c<3;c++)m.g[3+r*3][3+c*4]='r';
-  m.doors.push({x:7*32,y:10*32,w:32,h:32,to:'andar1',tx:35*32,ty:23*32,label:'Voltar'});
+  m.doors.push({x:7*32,y:10*32,w:32,h:32,to:'andar1',tx:35*32,ty:20*32,label:'Voltar'});
   return m;
 }
 function buildBiblioteca(){
@@ -1026,21 +1026,21 @@ function buildSalaArtes(){
   const m=makeMap('salaartes',13,11,'W');m.name='Sala de Artes';
   rect(m,1,1,11,9,'q');
   m.g[2][3]='P';m.g[2][9]='P';m.g[5][5]='U';m.g[8][3]='S';m.g[8][9]='S';
-  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:7*32,ty:22*32,label:'Voltar'});
+  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:7*32,ty:20*32,label:'Voltar'});
   return m;
 }
 function buildSalaMusica(){
   const m=makeMap('salamusica',11,11,'W');m.name='Sala de Música';
   rect(m,1,1,9,9,'t');
   m.g[3][3]='O';m.g[3][7]='O';m.g[6][5]='U';
-  m.doors.push({x:5*32,y:10*32,w:32,h:32,to:'andar2',tx:19*32,ty:22*32,label:'Voltar'});
+  m.doors.push({x:5*32,y:10*32,w:32,h:32,to:'andar2',tx:19*32,ty:20*32,label:'Voltar'});
   return m;
 }
 function buildProfessores(){
   const m=makeMap('professores',13,11,'W');m.name='Sala dos Professores';
   rect(m,1,1,11,9,'t');
   m.g[2][3]='U';m.g[2][9]='U';m.g[5][6]='r';m.g[8][3]='s';m.g[8][9]='s';
-  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:36*32,ty:22*32,label:'Voltar'});
+  m.doors.push({x:6*32,y:10*32,w:32,h:32,to:'andar2',tx:36*32,ty:20*32,label:'Voltar'});
   return m;
 }
 function buildAllMaps(){

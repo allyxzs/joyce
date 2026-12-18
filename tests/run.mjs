@@ -115,6 +115,26 @@ for (const id in J.MAPS) for (const d of J.MAPS[id].doors) {
   ok(!!m && !J.solidAt(m, Math.floor(d.tx / 32), Math.floor(d.ty / 32)),
     `destino ${id} -> ${d.to} válido e livre`);
 }
+// regressão 3.0.2: sair de sala do sul não pode cair no interior decorativo
+// fechado do andar (loop refeitório/cantina/artes/música/professores).
+// BFS a partir do spawn de destino de CADA porta: andar/corredor e pátio
+// precisam ser regiões grandes; sala pequena precisa ser explorável.
+for (const id in J.MAPS) for (const d of J.MAPS[id].doors) {
+  const m = J.MAPS[d.to];
+  const seen = bfs(m, Math.floor(d.tx / 32), Math.floor(d.ty / 32));
+  const min = (d.to === 'externa' || d.to === 'andar1' || d.to === 'andar2') ? 300 : 20;
+  ok(seen.size > min, `spawn ${id} -> ${d.to} não é armadilha (${seen.size} tiles)`);
+}
+// entrada e saída do refeitório: interior alcança a porta de volta
+{
+  const m = J.MAPS.refeitorio;
+  const seen = bfs(m, 7, 9);
+  ok(reachableOrAdjacent(seen, 7, 10), 'refeitório: spawn de entrada alcança a porta de saída');
+  const back = m.doors[0];
+  const hall = bfs(J.MAPS.andar1, Math.floor(back.tx / 32), Math.floor(back.ty / 32));
+  ok(hall.has('19,15'), 'refeitório: saída cai no corredor do 1º andar (alcança 19,15)');
+}
+
 // salas pequenas: spawn da porta de volta alcançável a partir do interior
 for (const id of ['sala1a', 'sala1b', 'cantina', 'refeitorio', 'biblioteca', 'labinfo', 'labciencias', 'salaartes', 'salamusica', 'professores']) {
   const m = J.MAPS[id];
@@ -481,7 +501,7 @@ J.startMinigame('words'); J.mg.score = 100; J.endMinigame();
 ok(J.state.flags.ultima_nota === 10, 'acertar a palavra inteira vale nota 10');
 
 console.log('== versão ==');
-ok(J.VERSION === '3.0.1', `VERSION exportada (${J.VERSION})`);
+ok(J.VERSION === '3.0.2', `VERSION exportada (${J.VERSION})`);
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 
 ## ▶ [Jogar agora](https://allyxzs.github.io/joyce/game/)
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.1-e8843d)
+![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.2-e8843d)
 ![CI](https://github.com/allyxzs/joyce/actions/workflows/ci.yml/badge.svg)
 ![testes](https://img.shields.io/badge/testes-202%20verdes-3de08a)
 ![offline](https://img.shields.io/badge/offline-sem%20depend%C3%AAncias-5b4a9e)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.2 — Refeitório sem saída, nunca mais
+
+Bug reportado pela allyson jogando: ao entrar no refeitório, não tinha como sair.
+
+- **Causa**: a porta de volta do refeitório jogava a Joyce para dentro do bloco decorativo fechado do 1º andar, cuja única porta levava de volta ao refeitório. Loop sem saída para o corredor. O mesmo defeito existia na cantina, sala de artes, sala de música e sala dos professores.
+- **Correção**: o spawn de retorno das cinco salas do sul agora cai no lado do corredor da porta. As portas das salas nos andares viraram tile de porta sólido (`D`), em vez de piso de madeira atravessável que deixava entrar andando no interior decorativo fechado.
+- **Regressão**: BFS a partir do spawn de destino de todas as portas (andar e pátio precisam ser regiões grandes, sala pequena precisa ser explorável) e entrada/saída do refeitório conferidas. Suíte de 210 para **236 verificações**, rejogada com teclado real entrando e saindo das cinco salas.
+
 ## 3.0.1 — Gameplay de verdade, bugs de verdade
 
 Correções encontradas jogando a 3.0.0 com teclado real em navegador headless (título, intro, pátio, diálogo, JoyPhone, aula, fliperama, fotografias, save e mobile), todas reproduzidas antes e com teste de regressão:

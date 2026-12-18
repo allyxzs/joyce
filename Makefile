@@ -1,7 +1,7 @@
 .PHONY: verify test
 
 verify: test
-	@grep -q "VERSION='3.0.1'" game/index.html && echo "versão 3.0.1 ok"
+	@grep -q "VERSION='3.0.2'" game/index.html && echo "versão 3.0.2 ok"
 	@test -f scripts/core/main.gd && test -f scripts/player/player.gd && echo "scripts Godot ok"
 	@echo "verify verde"
 
