@@ -1,0 +1,221 @@
+{
+  "version": "3.1.0-c1",
+  "tile_w": 32,
+  "tile_h": 48,
+  "portrait_w": 48,
+  "portrait_h": 48,
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "animations": {
+    "idle": 4,
+    "walk": 6,
+    "run": 8
+  },
+  "expressions": [
+    "happy",
+    "sad",
+    "angry",
+    "surprised",
+    "neutral",
+    "wink",
+    "shy",
+    "determined",
+    "tired",
+    "shocked"
+  ],
+  "characters": {
+    "matheus": {
+      "movement_sheet": "spritesheets/matheus_movement.png",
+      "portrait_sheet": "portraits/matheus_portraits.png",
+      "animations": {
+        "idle": {
+          "y": 0,
+          "frame_w": 32,
+          "frames": 4,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 128
+            },
+            "right": {
+              "x_offset": 256
+            },
+            "up": {
+              "x_offset": 384
+            }
+          }
+        },
+        "walk": {
+          "y": 48,
+          "frame_w": 32,
+          "frames": 6,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 192
+            },
+            "right": {
+              "x_offset": 384
+            },
+            "up": {
+              "x_offset": 576
+            }
+          }
+        },
+        "run": {
+          "y": 96,
+          "frame_w": 32,
+          "frames": 8,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 256
+            },
+            "right": {
+              "x_offset": 512
+            },
+            "up": {
+              "x_offset": 768
+            }
+          }
+        }
+      }
+    },
+    "lavinia": {
+      "movement_sheet": "spritesheets/lavinia_movement.png",
+      "portrait_sheet": "portraits/lavinia_portraits.png",
+      "animations": {
+        "idle": {
+          "y": 0,
+          "frame_w": 32,
+          "frames": 4,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 128
+            },
+            "right": {
+              "x_offset": 256
+            },
+            "up": {
+              "x_offset": 384
+            }
+          }
+        },
+        "walk": {
+          "y": 48,
+          "frame_w": 32,
+          "frames": 6,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 192
+            },
+            "right": {
+              "x_offset": 384
+            },
+            "up": {
+              "x_offset": 576
+            }
+          }
+        },
+        "run": {
+          "y": 96,
+          "frame_w": 32,
+          "frames": 8,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 256
+            },
+            "right": {
+              "x_offset": 512
+            },
+            "up": {
+              "x_offset": 768
+            }
+          }
+        }
+      }
+    },
+    "joyce": {
+      "movement_sheet": "spritesheets/joyce_movement.png",
+      "portrait_sheet": "portraits/joyce_portraits.png",
+      "animations": {
+        "idle": {
+          "y": 0,
+          "frame_w": 32,
+          "frames": 4,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 128
+            },
+            "right": {
+              "x_offset": 256
+            },
+            "up": {
+              "x_offset": 384
+            }
+          }
+        },
+        "walk": {
+          "y": 48,
+          "frame_w": 32,
+          "frames": 6,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 192
+            },
+            "right": {
+              "x_offset": 384
+            },
+            "up": {
+              "x_offset": 576
+            }
+          }
+        },
+        "run": {
+          "y": 96,
+          "frame_w": 32,
+          "frames": 8,
+          "dirs": {
+            "down": {
+              "x_offset": 0
+            },
+            "left": {
+              "x_offset": 256
+            },
+            "right": {
+              "x_offset": 512
+            },
+            "up": {
+              "x_offset": 768
+            }
+          }
+        }
+      }
+    }
+  }
+}

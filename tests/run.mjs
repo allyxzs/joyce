@@ -461,7 +461,7 @@ ok(joy && Math.min(0.30 * 390, +joy[1]) + 16 < 390, 'joystick cabe em 390px');
 ok(/aria-label="JOYCE[^"]*WASD/.test(html), 'canvas tem aria-label com instruções');
 ok(/tabindex="0"/.test(html), 'canvas é focável pelo teclado');
 ok(/canvas:focus-visible\{outline:3px solid/.test(html), 'foco visível no canvas');
-ok(!/Lia/.test(html.replace(/biblioteca/gi, '')), 'sem sprite/menção da Lia no jogo');
+ok(!/Lia/.test(html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'').replace(/biblioteca/gi, '')), 'sem sprite/menção da Lia no jogo');
 
 console.log('== regressões da gameplay 2026-12-18 ==');
 // setas do teclado não podem ser apagadas pelo touchSynth sem toque
@@ -501,7 +501,7 @@ J.startMinigame('words'); J.mg.score = 100; J.endMinigame();
 ok(J.state.flags.ultima_nota === 10, 'acertar a palavra inteira vale nota 10');
 
 console.log('== versão ==');
-ok(J.VERSION === '3.0.2', `VERSION exportada (${J.VERSION})`);
+ok(J.VERSION === '3.1.0', `VERSION exportada (${J.VERSION})`);
 
 console.log(`\n${pass} passaram, ${fail} falharam`);
 process.exit(fail ? 1 : 0);

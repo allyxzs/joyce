@@ -1,75 +1,35 @@
-# Estrutura do Projeto JOYCE
+# JOYCE 3.1.0 · Guia do projeto
 
-## Entregue nesta versão (vertical slice HTML/Canvas)
-```
-joyce/ (v3.0.0)
-├── game/
-│   └── index.html            # Jogo completo, autocontido, offline
-├── assets/
-│   └── characters/
-│       └── joyce.svg         # Referência original e desenho procedimental de Joyce
-├── data/
-│   ├── dialogues/
-│   │   └── intro.json        # Diálogos da introdução
-├── scenes/
-│   └── main.tscn             # Cena-alvo Godot (estrutura de player + mundo)
-├── scripts/
-│   ├── core/main.gd          # Esqueleto principal Godot (pátio procedural)
-│   └── player/player.gd      # Esqueleto do jogador Godot (movimento)
-├── tests/
-│   └── run.mjs               # 202 testes headless do jogo HTML
-├── Makefile                  # make verify
-├── docs/
-│   ├── ROADMAP.md            # Status implementado vs planejado
-│   ├── ESTRUTURA.md          # (este arquivo)
-│   └── assets/               # Capturas reais do jogo (README)
-├── .github/workflows/ci.yml  # CI (make verify)
-├── project.godot             # Configuração Godot 4.x (640x360, canvas_items)
-├── LICENSE
-├── CHANGELOG.md
-└── README.md
-```
+O código que roda no navegador está em `game/index.html`. A área lógica mede 640 × 360 e os pisos usam peças de 32 × 32. Os mapas mantêm seus códigos de colisão e saída. A tela usa Canvas 2D e o áudio começa após a primeira interação.
 
-## Estrutura-alvo Godot (não concluída nesta slice)
-Conforme o requisito do briefing, a organização futura segue:
+## Onde alterar
 
-```
-assets/characters/   sprites de Joyce e NPCs
-assets/portraits/    retratos de diálogo
-assets/tilesets/     tiles 32x32 dos ambientes
-assets/environments/ decoração
-assets/animations/   animações
-assets/audio/        músicas e SFX
-assets/fonts/        fontes pixel
-assets/ui/           interface
-scenes/player/       jogador
-scenes/maps/         mapas escolares
-scenes/npcs/         personagens
-scenes/menus/        menus e telas
-scenes/minigames/    atividades de aula
-scenes/events/       eventos especiais
-scripts/core/        núcleo do jogo
-scripts/player/      controles do jogador
-scripts/dialogue/    sistema de diálogos
-scripts/quests/      missões
-scripts/inventory/   inventário
-scripts/relationships/ relacionamentos
-scripts/time/        relógio escolar
-scripts/save/        salvamento
-data/characters/     dados dos NPCs
-data/dialogues/      textos localizados
-data/items/          itens
-data/quests/         missões
-tests/               testes
-tools/               scripts auxiliares
-docs/                documentação
-```
+| Área | Referências no código |
+| --- | --- |
+| Personagens e retratos | TRIO, C1_DATA, playerFrame, playerPortraitFrame, drawPlayerArt |
+| Escola | buildAllMaps, tilePainter, drawFloor, renderSchool, treeSprite |
+| Navegação | routeList, nextStop, routePath, renderBigMap |
+| Semana e festival | SPECIAL_EVENTS, FESTIVAL, dispatchFestival, finishFestival, evaluateEndings |
+| Conversas e aulas | DLG, CLASS_SCHED, startClassMinigame, updateMinigame |
+| Controles e menus | initTouch, selectAt, playerSelectPointer, update, render |
+| Persistência | playerSaveKey, saveGame, loadGame, encodeSlot, decodeSlot |
 
-## Tecnologias da vertical slice
-- Canvas 2D 640×360 com renderização nearest-neighbor (pixel art nítida)
-- JavaScript vanilla sem dependências externas
-- WebAudio para síntese de sons e músicas (offline)
-- LocalStorage para salvamento persistente
+O cenário estático em memória é substituído ao mudar de sala, iluminação das janelas ou acesso à sala antiga. A busca em largura percorre as conexões entre mapas e depois as células livres do ambiente atual. O caminho é recalculado quando mudam o mapa, a célula de origem, o destino ou a abertura da sala antiga.
 
-## Cópias de segurança
-O arquivo `game/index.html` concentra toda a lógica, arte procedural e conteúdo. É o ponto único de execução e distribuição desta versão.
+O identificador de formato 3.1.0-c1 descreve o atlas. O identificador de save continua em 3 para permitir a leitura de campanhas anteriores. A versão do jogo é 3.1.0. O projeto Godot, o SVG antigo e os dados auxiliares foram preservados como material de desenvolvimento. O jogo completo desta edição está no HTML.
+
+## Recursos gráficos
+
+Os PNGs atuais estão em `assets/trio/c1/`. As três folhas de movimento contêm 72 quadros cada, com células de 32 × 48. Há dez retratos de 48 × 48 por personagem e ações compactas de sentar, acenar e usar o celular. A arte provisória anterior foi preservada em `assets/trio/archive/c1/`.
+
+A partir da raiz, instale a dependência opcional com `npm install --no-save --no-package-lock @napi-rs/canvas@0.1.100`. Use Python com Pillow para a incorporação.
+
+- `node scripts/tools/art.cjs` redesenha os PNGs atuais. Pule esse comando se editou as imagens manualmente.
+- `python3 scripts/tools/embed_c1.py` valida os recortes e incorpora os PNGs no HTML.
+- `make verify` executa 236 testes gerais, 104 do trio, 165 de animações e 90 de integração da edição atual. A checagem Godot apenas confirma a presença dos dois scripts.
+- `node tests/preview.cjs` decodifica os PNGs e gera 56 cenas em `tests/browser-output/` com Canvas nativo e DOM simulado. Os estados de inspeção incluem cenas posicionadas para conferir o desenho.
+- `python3 tests/browser_trio.py` é o teste opcional em Chromium via Playwright. Requer Playwright para Python e um Chromium instalado. A variável CHROME_PATH pode indicar o executável.
+
+Na montagem deste pacote, a suíte de navegador ficou pendente por indisponibilidade do binário do Chromium. As capturas e os testes de integração cobrem lógica e desenho. Eventos reais de navegador, download de JSON, áudio e uso em aparelho físico ainda precisam de validação nesses ambientes.
+
+Os registros em `historico/` pertencem a versões anteriores. Para reproduzir esta entrega, prefira as instruções da raiz.

@@ -1,0 +1,645 @@
+node tests/run.mjs
+== mundo / alcance ==
+  ok  pátio explorável (756 tiles)
+  ok  mural do bilhete alcançável
+  ok  banco alcançável
+  ok  carros/estacionamento alcançável
+  ok  porta de entrada da escola alcançável
+  ok  1º andar explorável (753 tiles)
+  ok  porta andar1 -> externa alcançável
+  ok  porta andar1 -> sala1a alcançável
+  ok  porta andar1 -> sala1b alcançável
+  ok  porta andar1 -> cantina alcançável
+  ok  porta andar1 -> refeitorio alcançável
+  ok  porta andar1 -> andar2 alcançável
+  ok  2º andar explorável (626 tiles)
+  ok  porta andar2 -> biblioteca alcançável
+  ok  porta andar2 -> labinfo alcançável
+  ok  porta andar2 -> labciencias alcançável
+  ok  porta andar2 -> salaartes alcançável
+  ok  porta andar2 -> salamusica alcançável
+  ok  porta andar2 -> professores alcançável
+  ok  porta andar2 -> andar1 alcançável
+  ok  fliperama alcançável
+  ok  armários (chave) alcançáveis
+  ok  sala antiga trancada sem a chave
+  ok  destino externa -> andar1 válido e livre
+  ok  destino andar1 -> externa válido e livre
+  ok  destino andar1 -> sala1a válido e livre
+  ok  destino andar1 -> sala1b válido e livre
+  ok  destino andar1 -> cantina válido e livre
+  ok  destino andar1 -> refeitorio válido e livre
+  ok  destino andar1 -> andar2 válido e livre
+  ok  destino andar2 -> biblioteca válido e livre
+  ok  destino andar2 -> labinfo válido e livre
+  ok  destino andar2 -> labciencias válido e livre
+  ok  destino andar2 -> salaartes válido e livre
+  ok  destino andar2 -> salamusica válido e livre
+  ok  destino andar2 -> professores válido e livre
+  ok  destino andar2 -> andar1 válido e livre
+  ok  destino sala1a -> andar1 válido e livre
+  ok  destino sala1b -> andar1 válido e livre
+  ok  destino cantina -> andar1 válido e livre
+  ok  destino refeitorio -> andar1 válido e livre
+  ok  destino biblioteca -> andar2 válido e livre
+  ok  destino labinfo -> andar2 válido e livre
+  ok  destino labciencias -> andar2 válido e livre
+  ok  destino salaartes -> andar2 válido e livre
+  ok  destino salamusica -> andar2 válido e livre
+  ok  destino professores -> andar2 válido e livre
+  ok  spawn externa -> andar1 não é armadilha (753 tiles)
+  ok  spawn andar1 -> externa não é armadilha (756 tiles)
+  ok  spawn andar1 -> sala1a não é armadilha (90 tiles)
+  ok  spawn andar1 -> sala1b não é armadilha (90 tiles)
+  ok  spawn andar1 -> cantina não é armadilha (85 tiles)
+  ok  spawn andar1 -> refeitorio não é armadilha (111 tiles)
+  ok  spawn andar1 -> andar2 não é armadilha (626 tiles)
+  ok  spawn andar2 -> biblioteca não é armadilha (107 tiles)
+  ok  spawn andar2 -> labinfo não é armadilha (78 tiles)
+  ok  spawn andar2 -> labciencias não é armadilha (96 tiles)
+  ok  spawn andar2 -> salaartes não é armadilha (96 tiles)
+  ok  spawn andar2 -> salamusica não é armadilha (78 tiles)
+  ok  spawn andar2 -> professores não é armadilha (94 tiles)
+  ok  spawn andar2 -> andar1 não é armadilha (753 tiles)
+  ok  spawn sala1a -> andar1 não é armadilha (753 tiles)
+  ok  spawn sala1b -> andar1 não é armadilha (753 tiles)
+  ok  spawn cantina -> andar1 não é armadilha (753 tiles)
+  ok  spawn refeitorio -> andar1 não é armadilha (753 tiles)
+  ok  spawn biblioteca -> andar2 não é armadilha (626 tiles)
+  ok  spawn labinfo -> andar2 não é armadilha (626 tiles)
+  ok  spawn labciencias -> andar2 não é armadilha (626 tiles)
+  ok  spawn salaartes -> andar2 não é armadilha (626 tiles)
+  ok  spawn salamusica -> andar2 não é armadilha (626 tiles)
+  ok  spawn professores -> andar2 não é armadilha (626 tiles)
+  ok  refeitório: spawn de entrada alcança a porta de saída
+  ok  refeitório: saída cai no corredor do 1º andar (alcança 19,15)
+  ok  sala1a explorável por dentro (90 tiles)
+  ok  sala1b explorável por dentro (90 tiles)
+  ok  cantina explorável por dentro (85 tiles)
+  ok  refeitorio explorável por dentro (111 tiles)
+  ok  biblioteca explorável por dentro (107 tiles)
+  ok  labinfo explorável por dentro (78 tiles)
+  ok  labciencias explorável por dentro (96 tiles)
+  ok  salaartes explorável por dentro (96 tiles)
+  ok  salamusica explorável por dentro (78 tiles)
+  ok  professores explorável por dentro (94 tiles)
+== câmera em mapa pequeno ==
+  ok  renderMap não quebra em sala menor que a tela
+  ok  câmera centraliza sala pequena (cam -80,-4)
+== NPCs / rotinas ==
+  ok  22 NPCs
+  ok  rotina existe para mina
+  ok  diálogo existe para mina
+  ok  rotina existe para bia
+  ok  diálogo existe para bia
+  ok  rotina existe para caio
+  ok  diálogo existe para caio
+  ok  rotina existe para duda
+  ok  diálogo existe para duda
+  ok  rotina existe para luna
+  ok  diálogo existe para luna
+  ok  rotina existe para tonho
+  ok  diálogo existe para tonho
+  ok  rotina existe para paulo
+  ok  diálogo existe para paulo
+  ok  rotina existe para sisu
+  ok  diálogo existe para sisu
+  ok  rotina existe para rafa
+  ok  diálogo existe para rafa
+  ok  rotina existe para leo
+  ok  diálogo existe para leo
+  ok  rotina existe para vivi
+  ok  diálogo existe para vivi
+  ok  rotina existe para isa
+  ok  diálogo existe para isa
+  ok  rotina existe para miguel
+  ok  diálogo existe para miguel
+  ok  rotina existe para nina
+  ok  diálogo existe para nina
+  ok  rotina existe para pedro
+  ok  diálogo existe para pedro
+  ok  rotina existe para sofia
+  ok  diálogo existe para sofia
+  ok  rotina existe para theo
+  ok  diálogo existe para theo
+  ok  rotina existe para otavio
+  ok  diálogo existe para otavio
+  ok  rotina existe para livia
+  ok  diálogo existe para livia
+  ok  rotina existe para cris
+  ok  diálogo existe para cris
+  ok  rotina existe para ceca
+  ok  diálogo existe para ceca
+  ok  rotina existe para biaC
+  ok  diálogo existe para biaC
+  ok  Théo segue a rotina (está em sala1b)
+  ok  nenhum NPC sobreposto (0 colisões)
+== diálogo / efeitos ==
+  ok  escolha soma relacionamento
+  ok  efeito Creatividade+3 aplicado
+  ok  flag da escolha aplicada
+  ok  efeito Energia-10 aplicado
+  ok  efeito rel-3 aplicado (clamp em 0)
+== cadeia de missões (bilhete -> chave -> sala antiga) ==
+  ok  bilhete lido no mural
+  ok  chave enferrujada no armário
+  ok  sala antiga destrancada com a chave
+  ok  interior da sala antiga alcançável após destrancar
+  ok  fotografia de 1994 encontrada
+  ok  resposta ao bilhete deixada
+  ok  missões sala_antiga e bilhete concluídas
+== aula pela lousa ==
+  ok  lousa inicia a aula (cena=aula)
+== tempo / campainha / fim do dia ==
+  ok  campainha das 7h30 toca
+  ok  fim do dia avança para terça
+  ok  final NÃO é desbloqueado antes do último dia
+  ok  evento especial do dia 2 (chuva) aplicado
+== save / load ==
+  ok  novo jogo reseta o estado
+  ok  load restaura o mapa (está em biblioteca)
+  ok  load restaura a posição (240,336)
+  ok  load restaura dinheiro/relacionamento/itens
+  ok  save corrompido é saneado (sem NaN)
+  ok  mapa inválido do save cai para o pátio
+  ok  itens inválidos do save são descartados
+== minigames ==
+  ok  minigame de palavras vencível escolhendo letras
+  ok  fliperama move a bola com dt
+== fotografias escondidas (3.0) ==
+  ok  existem 5 fotografias escondidas
+  ok  ids das fotografias são únicos
+  ok  foto jardim alcançável por BFS em externa
+  ok  foto quadra alcançável por BFS em externa
+  ok  foto biblioteca alcançável por BFS em biblioteca
+  ok  foto artes alcançável por BFS em salaartes
+  ok  foto da sala antiga exige a chave
+  ok  foto da sala antiga alcançável após destrancar
+  ok  coletar foto soma na galeria
+  ok  coletar a mesma foto não duplica
+  ok  foto inexistente é recusada
+  ok  galeria completa com 5/5
+  ok  novo jogo zera a galeria
+  ok  alvo de interação perto do jardim é a foto
+  ok  E coleta a fotografia do jardim
+== save v3 / migração do v2 ==
+  ok  migração v2 mantém o mapa
+  ok  migração v2 mantém relacionamentos
+  ok  migração v2 mantém missões
+  ok  migração v2 converte a foto antiga para a galeria
+  ok  migração v2 mantém dinheiro e dia
+  ok  save novo é gravado como v3
+  ok  save v3 grava as fotografias
+  ok  save v3 grava as configurações de acessibilidade
+  ok  fotos inválidas do save são descartadas e o contador é refeito
+  ok  escala de fonte inválida volta para 100%
+  ok  volume corrompido é saneado
+  ok  configurações persistem na chave própria
+== luz por horário / entardecer ==
+  ok  janelas apagadas de manhã
+  ok  meio-dia sem tinta no pátio
+  ok  janelas acesas no entardecer
+  ok  tinta do entardecer difere da manhã
+  ok  período das 17h é entardecer
+  ok  sombra pende para leste à tarde
+  ok  sombra pende para oeste de manhã
+  ok  às 15h o dia continua (fim de tarde jogável)
+  ok  o dia termina às 17h30
+== tiles determinísticos ==
+  ok  mesmo tile desenha igual sempre (determinístico)
+  ok  grama varia de tile para tile
+  ok  calçada varia de tile para tile
+  ok  janela muda de desenho quando acende
+== partículas e reduzir movimento ==
+  ok  folhas caem no pátio
+  ok  partículas se movem
+  ok  desligar partículas limpa a tela
+  ok  reduzir movimento também desliga partículas
+== diálogo typewriter pulável ==
+  ok  diálogo começa com a frase escondida
+  ok  primeiro Espaço completa a frase sem avançar
+  ok  segundo Espaço avança o diálogo
+  ok  com reduzir movimento a frase aparece inteira
+== contraste menu/HUD/diálogo ==
+  ok  menu: texto no painel pautado (14.8:1)
+  ok  menu: item selecionado (8.3:1)
+  ok  HUD: texto principal legível
+  ok  HUD: texto secundário legível
+  ok  diálogo: texto legível
+  ok  etiqueta de nome legível para os 22 personagens
+== HUD dentro da tela / fonte maior ==
+  ok  HUD com fonte 100% sem texto cortado
+  ok  dica de teclas presente no HUD
+  ok  HUD com fonte 130% sem texto cortado
+  ok  dica de teclas presente no HUD
+== configurações de acessibilidade ==
+  ok  configurações têm volume + 3 opções de acessibilidade
+  ok  seta aumenta a fonte para 115%
+  ok  fonte para no teto de 130%
+== mobile 390px / acessibilidade do canvas ==
+  ok  canvas nunca passa da largura da tela
+  ok  viewport mobile presente
+  ok  grade de botões touch cabe em 390px (154px)
+  ok  joystick cabe em 390px
+  ok  canvas tem aria-label com instruções
+  ok  canvas é focável pelo teclado
+  ok  foco visível no canvas
+  ok  sem sprite/menção da Lia no jogo
+== regressões da gameplay 2026-12-18 ==
+  ok  Joyce anda com a seta do teclado (touchSynth não apaga)
+  ok  fliperama nasce com 40 tijolos (sem null no render)
+  ok  render do fliperama não crasha ao abrir
+  ok  tijolos renascem sem virar null
+  ok  toast longo quebra em várias linhas
+  ok  linhas do toast dentro da tela
+  ok  minigame segue a matéria da lousa (Português = palavras)
+  ok  acertar a palavra inteira vale nota 10
+== versão ==
+  ok  VERSION exportada (3.1.0)
+
+236 passaram, 0 falharam
+node tests/trio.mjs
+== B2 / sprites e retratos ==
+  ok  joyce idle: frames válidos
+  ok  joyce walk: frames válidos
+  ok  joyce run: frames válidos
+  ok  joyce wave: frames válidos
+  ok  joyce phone: frames válidos
+  ok  joyce sit: frames válidos
+  ok  joyce direção e frame
+  ok  joyce retrato incorporado
+  ok  matheus idle: frames válidos
+  ok  matheus walk: frames válidos
+  ok  matheus run: frames válidos
+  ok  matheus wave: frames válidos
+  ok  matheus phone: frames válidos
+  ok  matheus sit: frames válidos
+  ok  matheus direção e frame
+  ok  matheus retrato incorporado
+  ok  lavinia idle: frames válidos
+  ok  lavinia walk: frames válidos
+  ok  lavinia run: frames válidos
+  ok  lavinia wave: frames válidos
+  ok  lavinia phone: frames válidos
+  ok  lavinia sit: frames válidos
+  ok  lavinia direção e frame
+  ok  lavinia retrato incorporado
+  ok  sprites distintos dos personagens
+== B2 / escolha e render ==
+  ok  Novo Jogo abre seletor
+  ok  seta seleciona Matheus
+  ok  seletor exibe os três nomes
+  ok  Matheus é protagonista
+  ok  confirmar inicia introdução
+  ok  novo jogo grava somente slot escolhido
+  ok  joyce renderizado em mundo
+  ok  joyce renderiza corrida
+  ok  joyce renderiza caminhada
+  ok  joyce identidade no HUD
+  ok  joyce sprite na introdução
+  ok  joyce sprite na aula
+  ok  matheus renderizado em mundo
+  ok  matheus renderiza corrida
+  ok  matheus renderiza caminhada
+  ok  matheus identidade no HUD
+  ok  matheus sprite na introdução
+  ok  matheus sprite na aula
+  ok  lavinia renderizado em mundo
+  ok  lavinia renderiza corrida
+  ok  lavinia renderiza caminhada
+  ok  lavinia identidade no HUD
+  ok  lavinia sprite na introdução
+  ok  lavinia sprite na aula
+  ok  toque seleciona Lavínia
+  ok  toque confirma Lavínia
+  ok  Esc volta ao título
+== B2 / isolamento e migração ==
+  ok  joyce save carregado
+  ok  joyce atributos, missão, mapa e relações independentes
+  ok  joyce inventário independente
+  ok  joyce fotos independentes
+  ok  matheus save carregado
+  ok  matheus atributos, missão, mapa e relações independentes
+  ok  matheus inventário independente
+  ok  matheus fotos independentes
+  ok  lavinia save carregado
+  ok  lavinia atributos, missão, mapa e relações independentes
+  ok  lavinia inventário independente
+  ok  lavinia fotos independentes
+  ok  save existente exige confirmação
+  ok  primeiro Enter não sobrescreve
+  ok  Esc cancela substituição
+  ok  cancelamento preserva os três saves
+  ok  substituição confirmada inicia Joyce
+  ok  substituir Joyce não altera Matheus
+  ok  substituir Joyce não altera Lavínia
+  ok  save antigo sem personagem carrega
+  ok  save antigo pertence à Joyce
+  ok  apenas carregar não altera save antigo
+  ok  save corrompido bloqueado sem crash
+  ok  metadado de outro personagem rejeitado
+  ok  slot vazio não troca campanha
+  ok  Continuar carrega slot escolhido
+== B2 / diálogo ==
+  ok  joyce nome no diálogo
+  ok  joyce tratamento correto
+  ok  joyce resposta adaptada
+  ok  joyce efeito de diálogo inalterado
+  ok  matheus nome no diálogo
+  ok  matheus tratamento correto
+  ok  matheus resposta adaptada
+  ok  matheus efeito de diálogo inalterado
+  ok  lavinia nome no diálogo
+  ok  lavinia tratamento correto
+  ok  lavinia resposta adaptada
+  ok  lavinia efeito de diálogo inalterado
+  ok  diálogos originais não são mutados
+== B2 / movimento e autosave ==
+  ok  joyce movimento real com setas
+  ok  joyce direção sincronizada
+  ok  joyce autosave do fim do dia no slot ativo
+  ok  joyce autosave não altera outros slots
+  ok  matheus movimento real com setas
+  ok  matheus direção sincronizada
+  ok  matheus autosave do fim do dia no slot ativo
+  ok  matheus autosave não altera outros slots
+  ok  lavinia movimento real com setas
+  ok  lavinia direção sincronizada
+  ok  lavinia autosave do fim do dia no slot ativo
+  ok  lavinia autosave não altera outros slots
+== B2 / fallback ==
+  ok  fallback funciona sem sprites carregados
+
+104 verificações B2 passaram, 0 falharam
+== C1 / atlas original, recortes, retratos ==
+  ok  manifesto embutido igual ao original
+  ok  joyce bytes originais de movimento preservados
+  ok  joyce bytes originais de retrato preservados
+  ok  joyce um único atlas de movimento C1
+  ok  joyce idle down todos os recortes correspondem ao manifesto
+  ok  joyce idle down ciclo volta ao primeiro frame
+  ok  joyce idle left todos os recortes correspondem ao manifesto
+  ok  joyce idle left ciclo volta ao primeiro frame
+  ok  joyce idle right todos os recortes correspondem ao manifesto
+  ok  joyce idle right ciclo volta ao primeiro frame
+  ok  joyce idle up todos os recortes correspondem ao manifesto
+  ok  joyce idle up ciclo volta ao primeiro frame
+  ok  joyce walk down todos os recortes correspondem ao manifesto
+  ok  joyce walk down ciclo volta ao primeiro frame
+  ok  joyce walk left todos os recortes correspondem ao manifesto
+  ok  joyce walk left ciclo volta ao primeiro frame
+  ok  joyce walk right todos os recortes correspondem ao manifesto
+  ok  joyce walk right ciclo volta ao primeiro frame
+  ok  joyce walk up todos os recortes correspondem ao manifesto
+  ok  joyce walk up ciclo volta ao primeiro frame
+  ok  joyce run down todos os recortes correspondem ao manifesto
+  ok  joyce run down ciclo volta ao primeiro frame
+  ok  joyce run left todos os recortes correspondem ao manifesto
+  ok  joyce run left ciclo volta ao primeiro frame
+  ok  joyce run right todos os recortes correspondem ao manifesto
+  ok  joyce run right ciclo volta ao primeiro frame
+  ok  joyce run up todos os recortes correspondem ao manifesto
+  ok  joyce run up ciclo volta ao primeiro frame
+  ok  joyce wave mantém recurso real B2
+  ok  joyce phone mantém recurso real B2
+  ok  joyce sit mantém recurso real B2
+  ok  joyce retrato happy recorte correto
+  ok  joyce retrato sad recorte correto
+  ok  joyce retrato angry recorte correto
+  ok  joyce retrato surprised recorte correto
+  ok  joyce retrato neutral recorte correto
+  ok  joyce retrato wink recorte correto
+  ok  joyce retrato shy recorte correto
+  ok  joyce retrato determined recorte correto
+  ok  joyce retrato tired recorte correto
+  ok  joyce retrato shocked recorte correto
+  ok  joyce expressão desconhecida usa neutra
+  ok  joyce 32px preserva aspecto e âncora do pé
+  ok  joyce 48px preserva aspecto e âncora do pé
+  ok  joyce 96px preserva aspecto e âncora do pé
+  ok  joyce HUD seleciona retrato cansado
+  ok  joyce HUD seleciona retrato feliz
+  ok  joyce HUD seleciona retrato triste
+  ok  joyce retrato real recortado sem deformação
+  ok  matheus bytes originais de movimento preservados
+  ok  matheus bytes originais de retrato preservados
+  ok  matheus um único atlas de movimento C1
+  ok  matheus idle down todos os recortes correspondem ao manifesto
+  ok  matheus idle down ciclo volta ao primeiro frame
+  ok  matheus idle left todos os recortes correspondem ao manifesto
+  ok  matheus idle left ciclo volta ao primeiro frame
+  ok  matheus idle right todos os recortes correspondem ao manifesto
+  ok  matheus idle right ciclo volta ao primeiro frame
+  ok  matheus idle up todos os recortes correspondem ao manifesto
+  ok  matheus idle up ciclo volta ao primeiro frame
+  ok  matheus walk down todos os recortes correspondem ao manifesto
+  ok  matheus walk down ciclo volta ao primeiro frame
+  ok  matheus walk left todos os recortes correspondem ao manifesto
+  ok  matheus walk left ciclo volta ao primeiro frame
+  ok  matheus walk right todos os recortes correspondem ao manifesto
+  ok  matheus walk right ciclo volta ao primeiro frame
+  ok  matheus walk up todos os recortes correspondem ao manifesto
+  ok  matheus walk up ciclo volta ao primeiro frame
+  ok  matheus run down todos os recortes correspondem ao manifesto
+  ok  matheus run down ciclo volta ao primeiro frame
+  ok  matheus run left todos os recortes correspondem ao manifesto
+  ok  matheus run left ciclo volta ao primeiro frame
+  ok  matheus run right todos os recortes correspondem ao manifesto
+  ok  matheus run right ciclo volta ao primeiro frame
+  ok  matheus run up todos os recortes correspondem ao manifesto
+  ok  matheus run up ciclo volta ao primeiro frame
+  ok  matheus wave mantém recurso real B2
+  ok  matheus phone mantém recurso real B2
+  ok  matheus sit mantém recurso real B2
+  ok  matheus retrato happy recorte correto
+  ok  matheus retrato sad recorte correto
+  ok  matheus retrato angry recorte correto
+  ok  matheus retrato surprised recorte correto
+  ok  matheus retrato neutral recorte correto
+  ok  matheus retrato wink recorte correto
+  ok  matheus retrato shy recorte correto
+  ok  matheus retrato determined recorte correto
+  ok  matheus retrato tired recorte correto
+  ok  matheus retrato shocked recorte correto
+  ok  matheus expressão desconhecida usa neutra
+  ok  matheus 32px preserva aspecto e âncora do pé
+  ok  matheus 48px preserva aspecto e âncora do pé
+  ok  matheus 96px preserva aspecto e âncora do pé
+  ok  matheus HUD seleciona retrato cansado
+  ok  matheus HUD seleciona retrato feliz
+  ok  matheus HUD seleciona retrato triste
+  ok  matheus retrato real recortado sem deformação
+  ok  lavinia bytes originais de movimento preservados
+  ok  lavinia bytes originais de retrato preservados
+  ok  lavinia um único atlas de movimento C1
+  ok  lavinia idle down todos os recortes correspondem ao manifesto
+  ok  lavinia idle down ciclo volta ao primeiro frame
+  ok  lavinia idle left todos os recortes correspondem ao manifesto
+  ok  lavinia idle left ciclo volta ao primeiro frame
+  ok  lavinia idle right todos os recortes correspondem ao manifesto
+  ok  lavinia idle right ciclo volta ao primeiro frame
+  ok  lavinia idle up todos os recortes correspondem ao manifesto
+  ok  lavinia idle up ciclo volta ao primeiro frame
+  ok  lavinia walk down todos os recortes correspondem ao manifesto
+  ok  lavinia walk down ciclo volta ao primeiro frame
+  ok  lavinia walk left todos os recortes correspondem ao manifesto
+  ok  lavinia walk left ciclo volta ao primeiro frame
+  ok  lavinia walk right todos os recortes correspondem ao manifesto
+  ok  lavinia walk right ciclo volta ao primeiro frame
+  ok  lavinia walk up todos os recortes correspondem ao manifesto
+  ok  lavinia walk up ciclo volta ao primeiro frame
+  ok  lavinia run down todos os recortes correspondem ao manifesto
+  ok  lavinia run down ciclo volta ao primeiro frame
+  ok  lavinia run left todos os recortes correspondem ao manifesto
+  ok  lavinia run left ciclo volta ao primeiro frame
+  ok  lavinia run right todos os recortes correspondem ao manifesto
+  ok  lavinia run right ciclo volta ao primeiro frame
+  ok  lavinia run up todos os recortes correspondem ao manifesto
+  ok  lavinia run up ciclo volta ao primeiro frame
+  ok  lavinia wave mantém recurso real B2
+  ok  lavinia phone mantém recurso real B2
+  ok  lavinia sit mantém recurso real B2
+  ok  lavinia retrato happy recorte correto
+  ok  lavinia retrato sad recorte correto
+  ok  lavinia retrato angry recorte correto
+  ok  lavinia retrato surprised recorte correto
+  ok  lavinia retrato neutral recorte correto
+  ok  lavinia retrato wink recorte correto
+  ok  lavinia retrato shy recorte correto
+  ok  lavinia retrato determined recorte correto
+  ok  lavinia retrato tired recorte correto
+  ok  lavinia retrato shocked recorte correto
+  ok  lavinia expressão desconhecida usa neutra
+  ok  lavinia 32px preserva aspecto e âncora do pé
+  ok  lavinia 48px preserva aspecto e âncora do pé
+  ok  lavinia 96px preserva aspecto e âncora do pé
+  ok  lavinia HUD seleciona retrato cansado
+  ok  lavinia HUD seleciona retrato feliz
+  ok  lavinia HUD seleciona retrato triste
+  ok  lavinia retrato real recortado sem deformação
+  ok  menu inicial mostra os 3 sprites C1
+== C1 / falhas simuladas de imagem ==
+TRIO: atlas C1 indisponível, usando B2 joyce
+TRIO: atlas C1 inválido, usando B2 matheus
+TRIO: retrato C1 indisponível joyce
+  ok  joyce idle fallback conserva contagem B2
+  ok  joyce idle fallback conserva recortes e ciclo B2
+  ok  joyce walk fallback conserva contagem B2
+  ok  joyce walk fallback conserva recortes e ciclo B2
+  ok  joyce run fallback conserva contagem B2
+  ok  joyce run fallback conserva recortes e ciclo B2
+  ok  matheus idle fallback conserva contagem B2
+  ok  matheus idle fallback conserva recortes e ciclo B2
+  ok  matheus walk fallback conserva contagem B2
+  ok  matheus walk fallback conserva recortes e ciclo B2
+  ok  matheus run fallback conserva contagem B2
+  ok  matheus run fallback conserva recortes e ciclo B2
+  ok  falhas dos outros personagens não afetam Lavínia
+  ok  erro no retrato C1 usa retrato B2
+TRIO: atlas C1 indisponível, usando B2 joyce
+TRIO: sprite B2 indisponível joyce idle
+TRIO: atlas C1 inválido, usando B2 matheus
+TRIO: retrato C1 indisponível joyce
+TRIO: retrato B2 indisponível joyce
+  ok  dupla falha não retorna frame inválido
+  ok  dupla falha não retorna retrato inválido
+  ok  dupla falha usa canvas procedural legado
+  ok  retrato procedural seguro quando ambas as imagens falham
+  ok  carregamento normal restaurado
+
+165 verificações C1 passaram, 0 falharam
+node tests/release.mjs
+  ok  entrada pelo título
+  ok  toque em Novo Jogo
+  ok  joyce inicia a campanha
+  ok  joyce escolhe o destino do festival
+  ok  joyce alcança o local caminhando desde o pátio
+  ok  joyce inicia o desafio
+  ok  joyce pode tentar novamente
+  ok  joyce ganha o desafio
+  ok  joyce recupera a atividade salva
+  ok  joyce desbloqueia o desfecho memory
+  ok  joyce gravou a decisão no slot próprio
+  ok  matheus inicia a campanha
+  ok  matheus escolhe o destino do festival
+  ok  matheus alcança o local caminhando desde o pátio
+  ok  matheus inicia o desafio
+  ok  matheus pode tentar novamente
+  ok  matheus ganha o desafio
+  ok  matheus recupera a atividade salva
+  ok  matheus desbloqueia o desfecho stage
+  ok  matheus gravou a decisão no slot próprio
+  ok  lavinia inicia a campanha
+  ok  lavinia escolhe o destino do festival
+  ok  lavinia alcança o local caminhando desde o pátio
+  ok  lavinia inicia o desafio
+  ok  lavinia pode tentar novamente
+  ok  lavinia ganha o desafio
+  ok  lavinia recupera a atividade salva
+  ok  lavinia desbloqueia o desfecho memory
+  ok  lavinia gravou a decisão no slot próprio
+  ok  joyce tem progresso independente
+  ok  matheus tem progresso independente
+  ok  lavinia tem progresso independente
+  ok  rota até Mural do jardim
+  ok  rota até Quadra
+  ok  rota até Sala 1A
+  ok  rota até Sala 1B
+  ok  rota até Cantina
+  ok  rota até Refeitório
+  ok  rota até Biblioteca
+  ok  rota até Ciências
+  ok  rota até Informática
+  ok  rota até Artes
+  ok  rota até Música
+  ok  rota até Professores
+  ok  rota até Fliperama
+  ok  recepção de Dona Ceça
+  ok  orientação para a sala 1B
+  ok  chegada na 1B
+  ok  história de 1994 • leu_bilhete
+  ok  história de 1994 • chave_pegou
+  ok  história de 1994 • sala_antiga_aberta
+  ok  história de 1994 • respondeu_bilhete
+  ok  foto da estante
+  ok  porta permanece destrancada
+  ok  JoyPhone • msgs
+  ok  JoyPhone • contatos
+  ok  JoyPhone • calendario
+  ok  JoyPhone • mapa
+  ok  JoyPhone • notas
+  ok  JoyPhone • tarefas
+  ok  JoyPhone • galeria
+  ok  JoyPhone • diario
+  ok  JoyPhone • social
+  ok  mochila por toque
+  ok  campainha no dia 1
+  ok  campainha no dia 2
+  ok  campainha no dia 3
+  ok  campainha no dia 4
+  ok  campainha no dia 5
+  ok  epílogo recuperado
+  ok  final jornada
+  ok  final exemplar
+  ok  final amizades
+  ok  final artista
+  ok  final descoberta
+  ok  final popular
+  ok  final secret
+  ok  coleção de finais por protagonista
+  ok  falha de armazenamento informada
+  ok  cancelar importação mantém campanha
+  ok  arquivo aguarda confirmação
+  ok  importação confirmada
+  ok  arquivo inválido rejeitado
+  ok  arquivo inválido rejeitado
+  ok  arquivo inválido rejeitado
+  ok  arquivo inválido rejeitado
+  ok  arquivo inválido rejeitado
+  ok  arquivo inválido rejeitado
+  ok  nota no boletim
+  ok  boletim persistido
+90 verificações 3.1.0 passaram, 0 falharam
+versão 3.1.0 ok
+scripts Godot ok
+verify verde

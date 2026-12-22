@@ -1,114 +1,106 @@
-# JOYCE — De Volta à Escola
+<div align="center">
+  <a href="https://allyxzs.github.io/joyce/game/">
+    <img src="docs/assets/title.png" width="800" alt="JOYCE — De Volta à Escola. Joyce, Matheus e Lavínia na entrada da Escola Estadual Joyce Prado.">
+  </a>
 
-## ▶ [Jogar agora](https://allyxzs.github.io/joyce/game/)
+  <h1>JOYCE — De Volta à Escola</h1>
+  <p><strong>3.1.0 · The Trio Update</strong> · Aventura escolar em pixel art · Português do Brasil</p>
+  <p>
+    <a href="https://allyxzs.github.io/joyce/game/"><strong>▶ Jogar no navegador</strong></a>
+    &nbsp; · &nbsp;
+    <a href="https://github.com/allyxzs/joyce/raw/refs/heads/main/game/index.html">Baixar o HTML offline</a>
+    &nbsp; · &nbsp;
+    <a href="CHANGELOG.md">Novidades da versão</a>
+  </p>
+</div>
 
-![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.2-e8843d)
-![CI](https://github.com/allyxzs/joyce/actions/workflows/ci.yml/badge.svg)
-![testes](https://img.shields.io/badge/testes-202%20verdes-3de08a)
-![offline](https://img.shields.io/badge/offline-sem%20depend%C3%AAncias-5b4a9e)
+É segunda-feira, sete da manhã. No mural da escola, alguém deixou um bilhete pedindo uma resposta. A assinatura é de **1994**.
 
-![JOYCE — tela de título ao entardecer](docs/assets/cover.png)
+Até o sinal de sexta, você tem cinco dias para investigar a sala antiga, fazer amizades e preparar o festival. Entre uma aula e outra, explore os **13 ambientes**, conheça os **22 personagens** que circulam pela escola e procure as **cinco fotografias** que ajudam a contar essa história.
 
-Uma aventura escolar em pixel art sobre recomeços, amizades, escolhas e os segredos que ficam escondidos nos corredores. Joyce volta à Escola Estadual Joyce Prado e tem uma semana (segunda a sexta) para fazer amigos, ir bem nas aulas e descobrir o que a sala antiga guarda desde 1994.
+## Quem vai voltar à escola?
 
-![Joyce atravessando o pátio no entardecer](docs/assets/demo.gif)
+Cada cartão guarda uma campanha. Você pode jogar com o trio inteiro sem apagar o progresso de ninguém.
 
-## Como jogar
+<p align="center">
+  <img src="docs/assets/trio.gif" width="640" alt="Seleção de personagem alternando entre Joyce, Matheus e Lavínia e mostrando as animações de cada um.">
+</p>
 
-Clique em **Jogar agora** acima ou abra `game/index.html` em um navegador moderno — funciona **offline**, sem instalação e sem dependências. Clique na tela e pressione **Enter** para iniciar (o áudio é liberado na primeira interação).
+| Protagonista | Desafio do festival | Como jogar |
+| --- | --- | --- |
+| [Joyce](docs/assets/festival-joyce.png) | Um mural para a turma | Vá ao ateliê e pinte 12 quadrados diferentes com as setas ou por toque. |
+| [Matheus](docs/assets/festival-matheus.png) | A cesta da virada | Na quadra, arremesse quando o marcador passar pela faixa verde. |
+| [Lavínia](docs/assets/festival-lavinia.png) | O som do recreio | Na sala de música, ouça a fita de 1994 e repita a sequência de oito setas. |
 
-| Tecla | Ação |
-|---|---|
-| WASD / setas | mover |
-| Shift | correr |
-| E | interagir (pessoas, portas, mural, lousa, armários, fotografias…) |
-| Espaço / Enter | avançar diálogo e confirmar |
-| 1–9 | escolher resposta / letra do minigame |
-| I | mochila |
-| P | celular JoyPhone |
-| J | diário de missões |
-| M | mapa da escola |
-| Esc | pausa / voltar |
+Depois do desafio, volte ao marcador dourado no pátio. A turma precisa decidir entre **um show e uma exposição das fotos de 1994**. A escolha muda o cenário e o epílogo. As amizades, as notas e o que você descobre durante a semana também contam para os **sete finais**.
 
-No celular, controles touch aparecem automaticamente (joystick + botões).
+## Da entrada ao festival
 
-| Pátio de manhã | Pátio no entardecer |
-|---|---|
-| ![Pátio de manhã](docs/assets/patio-manha.png) | ![Pátio no entardecer, janelas acesas](docs/assets/patio-entardecer.png) |
+| A caminho da recepção | No ateliê com Joyce |
+| :---: | :---: |
+| ![Joyce caminha pelo pátio diante da fachada e encontra Luna.](docs/assets/patio.gif) | ![Duda apresenta o desafio e Joyce pinta os 12 quadrados do mural.](docs/assets/atelie.gif) |
 
-## O que tem no jogo
+1. Em **Novo Jogo**, escolha um cartão. Siga os pontos claros até a entrada, vire-se para a porta e pressione **E**.
+2. Fale com **Dona Ceça** na recepção e procure a sala 1B. O primeiro destino do mapa acompanha a investigação.
+3. Para começar o festival, pressione **M**, avance uma vez para a direita e feche o mapa. A trilha aponta o caminho até a atividade de quem você escolheu.
 
-- **Escola explorável**: pátio, quadra, jardim, estacionamento, recepção, salas 1A/1B, secretaria, cantina, refeitório, biblioteca, laboratórios de informática e ciências, salas de artes e música, sala dos professores — e a sala antiga desativada, trancada.
-- **22 personagens** com sprite, retrato, personalidade, rotina por horário (inclusive o pátio no entardecer), diálogo com escolhas e relacionamento que persiste no save.
-- **6 missões**: o primeiro dia, novos amigos, o bilhete misterioso, o segredo da biblioteca, o fliperama esquecido e o mistério da sala desativada.
-- **5 fotografias escondidas** de 1994 espalhadas pela escola, com galeria e dicas no JoyPhone.
-- **Aulas e minigames**: matemática, organizar letras, quiz, memória, programação, pixel art, precisão esportiva e ciências — interaja com a lousa da sala para começar.
-- **Fliperama PolyRumble**: quebra-blocos jogável no 2º andar (a missão pede 30.000 pontos).
-- **Celular JoyPhone** com 9 apps, mochila com itens utilizáveis, relógio escolar com campainha, clima, eventos por dia da semana e **7 finais** (6 comuns + 1 secreto).
-- **Dia até o entardecer**: as aulas acabam às 15h, mas o dia segue até 17h30 — fim de tarde livre, luz mudando e janelas acendendo.
-- **Save automático** no fim de cada dia e manual no menu de pausa (LocalStorage), restaurando mapa e posição.
+## A escola na versão 3.1.0
 
-![Diálogo com retrato e etiqueta de nome](docs/assets/dialogo.png)
-![Galeria de fotografias no JoyPhone](docs/assets/celular.png)
-![Diário de missões em página pautada](docs/assets/missoes.png)
-![Controles touch no celular](docs/assets/mobile.png)
+| Sala 1B · Antes da atividade | Biblioteca · Entre as estantes |
+| :---: | :---: |
+| ![Colegas e carteiras diante do quadro de Português na sala 1B.](docs/assets/sala1b.png) | ![Corredores de estantes e fotografia escondida na biblioteca.](docs/assets/biblioteca.png) |
+| **Pátio · Chuva no fim da tarde** | **Mapa · Próxima passagem** |
+| ![A quadra vista sob a chuva, com poças na calçada.](docs/assets/rain.png) | ![Mapa com rota marcada até a recepção de Dona Ceça.](docs/assets/map.png) |
+| **Diário · Pistas e missões** | **JoyPhone · Mensagens, notas e fotos** |
+| ![Diário com objetivos da semana e o projeto do festival.](docs/assets/journal.png) | ![Tela inicial do JoyPhone com nove aplicativos.](docs/assets/phone.png) |
 
-## Acessibilidade
+## Controles
 
-Em **Configurações** (título ou pausa):
+| Ação | Teclado |
+| --- | --- |
+| Caminhar ou correr | WASD ou setas · segure Shift para correr |
+| Conversar, usar um objeto ou atravessar uma porta | E de frente para o alvo |
+| Avançar ou confirmar | Enter ou Espaço |
+| Escolher uma resposta | Número da opção ou setas e Enter |
+| Traçar uma rota | M para abrir, ← ou → para trocar o destino, M para fechar |
+| Diário, mochila e JoyPhone | J, I e P |
+| Usar um item da mochila | Selecione com as setas e pressione Espaço |
+| Pausar, voltar ou sair da atividade | Esc |
 
-- **Fonte do HUD/diálogo** em 100%, 115% ou 130%;
-- **Partículas** (folhas no pátio, poeira na sala antiga) ligadas ou desligadas;
-- **Reduzir movimento**: desliga partículas, o efeito de máquina de escrever e animações de fundo — e já vem ligado se o seu sistema pedir `prefers-reduced-motion`.
+**No celular**, use o direcional e o botão E. Toque nos cartões, nas respostas e nos controles das atividades. Para trocar o destino no mapa, toque nas laterais da faixa amarela.
 
-O canvas é focável pelo teclado, com foco visível e `aria-label` com as instruções. Menu, HUD e diálogo usam painéis de caderno pautado com contraste medido nos testes (texto principal acima de 14:1; item selecionado 7,2:1).
+Em **Configurações**, ajuste música e efeitos separadamente, aumente o texto do painel e dos diálogos até 130%, desative partículas ou reduza o movimento.
 
-## Novidades da 3.0.0 — "A escola ganha vida"
+## Jogar offline e guardar o progresso
 
-- **Identidade visual própria**: caderno de escola ao entardecer — laranja do detalhe da Joyce, azul do tênis e roxo do crepúsculo. Menu, HUD, diálogo, diário, mochila e mapa viraram páginas pautadas com margem laranja.
-- **Tiles texturizados** com variação determinística por posição: grama com tufos e flores raras, calçada e piso com rejunte e desgaste, parede com rodapé, cerca viva e árvores em camadas, estantes com lombadas coloridas.
-- **Luz por horário**: manhã dourada, dia claro, fim de tarde quente e entardecer laranja virando roxo; janelas e postes acendem a partir das 16h30. O dia foi estendido até 17h30 para o entardecer ser jogável.
-- **Sombras de contato** em personagens e objetos, pendendo conforme o sol; partículas leves de folhas e poeira respeitando reduzir movimento.
-- **Título novo**: menu sobre painel pautado translúcido com contraste garantido em todos os itens (o "Continuar" não some mais nas janelas), Joyce acenando.
-- **HUD etiqueta de caderno** legível, com a dica de teclas sempre inteira na tela; diálogo com retrato maior, nome em etiqueta colorida por personagem e máquina de escrever pulável.
-- **5 fotografias escondidas** de verdade (jardim, quadra, biblioteca, sala de artes e sala antiga), galeria do JoyPhone com miniaturas e dicas, alcance garantido por BFS nos testes.
-- **Acessibilidade**: escala de fonte, reduzir movimento, desligar partículas, foco visível e `aria-label` no canvas.
-- **Save v3** migrando o v2 (e o 1.x) sem perder relacionamento, missões, posição nem a fotografia antiga; configurações de acessibilidade persistem.
-- NPCs que trocam de mapa na sua frente agora entram com fade discreto em vez de piscar.
-- Suíte expandida para **202 verificações**, capturas reais novas e CI no repositório.
+Baixe [o HTML](https://github.com/allyxzs/joyce/raw/refs/heads/main/game/index.html) e abra o arquivo no navegador. O jogo inclui os desenhos e sintetiza o áudio após a primeira interação. O sinal toca às 17h30 e, na sexta, encerra a semana.
 
-Detalhes no [CHANGELOG](CHANGELOG.md). A 2.0.0 tinha corrigido a escola intransitável (piso sólido), a sala antiga destrancada de nascença, câmera em salas pequenas, save que ignorava mapa/posição, efeitos de diálogo que não aplicavam, lousa que não iniciava aula e mais — histórico completo no changelog.
+O jogo salva automaticamente durante a exploração, na virada do dia e nas etapas do festival. Para salvar na hora, abra **Esc → Salvar**.
 
-## Estrutura
+**Para mudar de navegador, computador ou arquivo**, entre em **Continuar**, selecione o personagem e use **Exportar**. No novo local, use **Continuar → Importar**, confira o personagem e o dia e confirme. Cada arquivo JSON corresponde a uma campanha. O progresso local do site e o de uma cópia offline podem ficar separados.
 
-```
-game/index.html          # jogo completo, autocontido, offline (Canvas 2D 640×360)
-assets/characters/       # referência visual da Joyce (SVG)
-data/dialogues/          # diálogos da introdução (JSON)
-project.godot, scenes/   # estrutura-alvo Godot 4.x
-scripts/                 # esqueleto Godot (main + player)
-tests/run.mjs            # 202 testes headless (node tests/run.mjs)
-docs/                    # estrutura, roadmap e capturas (docs/assets/)
-.github/workflows/ci.yml # CI: make verify a cada push/PR
-```
+## Desenvolvimento
 
-## Testes
+A versão jogável está em [game/index.html](game/index.html), com Canvas 2D e Web Audio. O projeto Godot é uma base separada para migração. Para testar no navegador usando um endereço local estável, rode na raiz do repositório e acesse [a escola](http://127.0.0.1:8000/game/).
 
 ```bash
-make verify   # ou: node tests/run.mjs
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Os testes carregam o script real do jogo com stubs de DOM/Canvas e verificam alcance de mapas/portas/fotografias (BFS), cadeia de missões bilhete → chave → sala antiga, efeitos de diálogo, campainha, fim do dia, save/load (migração v2→v3 e save corrompido), minigames, contraste mínimo de menu/HUD/diálogo/etiquetas de nome, HUD sem texto cortado com fonte em 100% e 130%, layout mobile em 390px sem overflow, tiles determinísticos, luz por horário e partículas.
+### Verificação
 
-## Limites honestos
+[![CI](https://github.com/allyxzs/joyce/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/allyxzs/joyce/actions/workflows/ci.yml)
 
-- A versão jogável completa é a do navegador. O projeto Godot é um esqueleto de migração (pátio procedural + movimento), **não** foi executado no Godot nesta entrega e não substitui o HTML.
-- NPCs ainda trocam de mapa por teleporte (agora com fade quando a troca é visível) — não atravessam portas andando.
-- As salas "fachada" dos andares (interiores decorativos atrás das paredes) não são visitáveis — as salas de verdade são os mapas ligados pelas portas.
-- Áudio é sintetizado via WebAudio; sem trilha gravada.
-- A verificação mobile desta entrega foi por captura em Chromium headless a 390px e testes de layout, sem aparelho físico; a detecção de toque é a mesma das versões anteriores.
-- O jogo é pt-BR; tradução EN/ES dos diálogos seria uma versão própria.
+Com Node.js 22 ou superior e GNU Make, execute `make verify`. As quatro suítes usam o JavaScript do jogo com DOM e Canvas simulados. Nenhuma dependência npm é necessária para esses testes.
 
-## Créditos
+| Suíte | Verificações da 3.1.0 |
+| --- | ---: |
+| [Mapas, jogabilidade, acessibilidade e regressões](tests/run.mjs) | 236 |
+| [Seleção, personagens e campanhas independentes](tests/trio.mjs) | 104 |
+| [Animações, retratos e recuperação de imagens](tests/trio.mjs) | 165 |
+| [Rotas, festival, finais, boletim e transferência de progresso](tests/release.mjs) | 90 |
+| **Total** | **595** |
 
-Projeto original **JOYCE — De Volta à Escola**. Arte procedural e código criados para este projeto; a Joyce foi desenhada a partir da referência visual oficial (cabelo castanho volumoso, moletom branco, calça cargo escura, detalhe laranja, letra J e tênis com detalhes azuis).
+Os GIFs e as capturas desta página usam quadros renderizados pelo jogo em Canvas nativo. O [guia do projeto](docs/ESTRUTURA.md) explica como reproduzir as cenas e executar o teste opcional em Chromium.
+
+[Resultados dos testes](docs/VERIFICACAO-3.1.0.txt) · [Validação da arte](docs/ARTE-3.1.0.txt) · [Histórico](CHANGELOG.md) · [Licença](LICENSE)

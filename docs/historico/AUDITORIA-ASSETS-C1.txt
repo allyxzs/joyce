@@ -1,0 +1,40 @@
+joyce    idle down : 4 frames, 1 distinct
+joyce    idle left : 4 frames, 1 distinct
+joyce    idle right: 4 frames, 1 distinct
+joyce    idle up   : 4 frames, 1 distinct
+joyce    walk down : 6 frames, 1 distinct
+joyce    walk left : 6 frames, 1 distinct
+joyce    walk right: 6 frames, 1 distinct
+joyce    walk up   : 6 frames, 4 distinct
+joyce    run  down : 8 frames, 1 distinct
+joyce    run  left : 8 frames, 1 distinct
+joyce    run  right: 8 frames, 1 distinct
+joyce    run  up   : 8 frames, 4 distinct
+joyce    portraits: 10 cells, 9 distinct; movement alpha bounds [6, 21, 26, 48]
+matheus  idle down : 4 frames, 1 distinct
+matheus  idle left : 4 frames, 1 distinct
+matheus  idle right: 4 frames, 1 distinct
+matheus  idle up   : 4 frames, 1 distinct
+matheus  walk down : 6 frames, 2 distinct
+matheus  walk left : 6 frames, 1 distinct
+matheus  walk right: 6 frames, 1 distinct
+matheus  walk up   : 6 frames, 2 distinct
+matheus  run  down : 8 frames, 1 distinct
+matheus  run  left : 8 frames, 1 distinct
+matheus  run  right: 8 frames, 1 distinct
+matheus  run  up   : 8 frames, 4 distinct
+matheus  portraits: 10 cells, 9 distinct; movement alpha bounds [6, 22, 25, 48]
+lavinia  idle down : 4 frames, 1 distinct
+lavinia  idle left : 4 frames, 1 distinct
+lavinia  idle right: 4 frames, 1 distinct
+lavinia  idle up   : 4 frames, 1 distinct
+lavinia  walk down : 6 frames, 1 distinct
+lavinia  walk left : 6 frames, 1 distinct
+lavinia  walk right: 6 frames, 1 distinct
+lavinia  walk up   : 6 frames, 4 distinct
+lavinia  run  down : 8 frames, 1 distinct
+lavinia  run  left : 8 frames, 1 distinct
+lavinia  run  right: 8 frames, 1 distinct
+lavinia  run  up   : 8 frames, 4 distinct
+lavinia  portraits: 10 cells, 9 distinct; movement alpha bounds [6, 21, 26, 48]
+C1 data block rebuilt; other code unchanged.

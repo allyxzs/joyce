@@ -8,3 +8,6 @@ node_modules/
 *.log
 *.zip
 .DS_Store
+
+# Capturas geradas por testes locais
+/tests/browser-output/

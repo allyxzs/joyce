@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.1.0 — The Trio Update · 22 de dezembro de 2026
+
+- Reformulação dos cenários escolares, fachada, jardim, quadra, salas, biblioteca e laboratórios. Iluminação por horário, chuva, sombras e detalhes animados com redução de movimento.
+- Novo visual de Joyce, Matheus e Lavínia, retratos dos colegas, abertura ilustrada e cartões de campanha.
+- Mapa com rotas até o objetivo, diário, painel de contexto, JoyPhone com boletim, controles por toque e escolhas de diálogo.
+- Festival com três desafios individuais, duas decisões coletivas e efeitos no pátio e no epílogo.
+- Correções de horários, encontros, notas, controle de volume, finais e persistência. Cópias JSON por personagem e confirmação de importação.
+- Novos testes de integração, incluindo os caminhos da recepção até a sala antiga e de cada protagonista até o festival.
+
+## 3.1.0 em desenvolvimento — Checkpoint C1 (sobre 3.0.2)
+
+- Integração dos três atlas de movimento originais C1: 4 frames idle, 6 walk, 8 run em quatro direções, 32×48.
+- Três folhas de retratos, dez células por personagem (48×48); HUD contextual (neutro/feliz/triste/cansado).
+- Originais incorporados em base64; recortes pelo manifesto, ajuste proporcional e pivô de contato com o chão. Ações especiais e fallback B2 preservados.
+- 236 testes legados intactos, 104 testes B2 mantidos e adaptados às novas dimensões, 165 verificações C1 adicionadas. Total: 505 aprovados.
+- Arte provisória deliberadamente não alterada; várias sequências repetem frames e retratos têm duplicatas. C2 ainda não iniciado.
+
+## 3.1.0 em desenvolvimento — Checkpoint B2 (sobre 3.0.2)
+
+- Seleção de Joyce, Matheus e Lavínia em Novo Jogo e Continuar; cartões com sprites e retratos, teclado e toque direto.
+- Campanhas independentes, confirmação antes de substituir, migração de saves antigos somente para Joyce.
+- Sprite da campanha ativa na exploração, introdução, aula e final; nomes e tratamento atualizados nos diálogos, HUD, diário e mochila.
+- PNGs e retratos incorporados ao HTML, fallback procedural e funcionamento sem rede.
+- Mantidos os 236 testes originais; adicionadas 104 verificações B2, todas aprovadas.
+- A versão-base continua 3.0.2 até o release final. Arte/frames repetidos do Checkpoint A e teste manual real no navegador continuam pendentes.
+
 ## 3.0.2 — Refeitório sem saída, nunca mais
 
 Bug reportado pela allyson jogando: ao entrar no refeitório, não tinha como sair.
